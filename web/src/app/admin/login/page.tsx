@@ -1,11 +1,12 @@
 "use client";
 import { motion, useAnimationControls } from "motion/react";
-import { Lock, Loader2, User } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Lock, Loader2, User } from "lucide-react";
 import { useState } from "react";
 
 export default function Login() {
   const [user, setUser] = useState("");
   const [pw, setPw] = useState("");
+  const [ver, setVer] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const shake = useAnimationControls();
@@ -32,11 +33,18 @@ export default function Login() {
         <p className="mb-6 mt-1 text-center text-sm text-white/60">Solo para el dueño del negocio</p>
         <label className="mb-3 flex h-12 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 focus-within:border-white/50">
           <User size={17} className="text-white/50" />
-          <input autoFocus autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} placeholder="Usuario"
+          <input autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} value={user} onChange={(e) => setUser(e.target.value)} placeholder="Usuario"
             className="h-full flex-1 bg-transparent outline-none placeholder:text-white/40" />
         </label>
-        <input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Contraseña"
-          className="h-12 w-full rounded-xl border border-white/15 bg-white/10 px-4 outline-none placeholder:text-white/40 focus:border-white/50" />
+        <label className="flex h-12 items-center gap-2 rounded-xl border border-white/15 bg-white/10 pl-4 pr-1.5 focus-within:border-white/50">
+          <KeyRound size={17} className="text-white/50" />
+          <input type={ver ? "text" : "password"} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Contraseña"
+            spellCheck={false} autoCapitalize="none" className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-white/40" />
+          <motion.button type="button" whileTap={{ scale: 0.85 }} onClick={() => setVer(!ver)} aria-label={ver ? "Ocultar contraseña" : "Ver contraseña"}
+            title={ver ? "Ocultar contraseña" : "Ver contraseña"} className="grid size-9 place-items-center rounded-lg text-white/60 transition hover:bg-white/10 hover:text-white">
+            {ver ? <EyeOff size={18} /> : <Eye size={18} />}
+          </motion.button>
+        </label>
         {err && <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-sm text-red-400">{err}</motion.p>}
         <button disabled={busy || !pw || !user} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white font-semibold text-neutral-900 transition active:scale-[.98] disabled:opacity-60">
           {busy ? <Loader2 className="animate-spin" size={18} /> : null} Entrar
