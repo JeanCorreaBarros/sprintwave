@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { Ajustes, AjustesPublicos, Producto, ProductoPrivado } from "./types";
+import { PORTADA_DEFAULT } from "./portada";
 import { aplicarPrecios, PRECIOS_DEFAULT } from "./pricing";
 
 /** Carpeta de datos: en Docker es /app/data (volumen); en desarrollo, ../data */
@@ -17,6 +18,7 @@ export const DEFAULTS: Ajustes = {
   nombre: "LUXE STEP",
   eslogan: "Estilo. Comodidad. Entrega.",
   heroTitulo: "PISA\nCON ESTILO.",
+  portada: PORTADA_DEFAULT,
   whatsapp: "573017940950",
   whatsappVisible: "301 794 0950",
   instagram: "",
@@ -41,7 +43,7 @@ export const DEFAULTS: Ajustes = {
 };
 
 const PUBLIC_KEYS: (keyof AjustesPublicos)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible",
-  "instagram", "logo", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas"];
+  "instagram", "logo", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada"];
 
 async function readJSON<T>(f: string, d: T): Promise<T> {
   try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return d; }

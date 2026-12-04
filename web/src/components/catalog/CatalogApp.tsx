@@ -70,15 +70,15 @@ export function CatalogApp({ productos, ajustes: A, initialProductId }: { produc
     else { setPid(null); history.replaceState(null, "", "/" + HASH[view]); }
   }, [view]);
 
-  const flyToCart = useCallback<Ctx["flyToCart"]>((from, id, talla) => {
+  const flyToCart = useCallback<Ctx["flyToCart"]>((from, id, talla, origen) => {
     const p = byId[id]; if (!p) return;
     const src = (from as HTMLImageElement | null)?.src || p.imagenes[0];
-    const rect = from?.getBoundingClientRect() || new DOMRect(innerWidth / 2 - 80, innerHeight / 2 - 80, 160, 160);
+    const rect = (origen || from)?.getBoundingClientRect() || new DOMRect(innerWidth / 2 - 80, innerHeight / 2 - 80, 160, 160);
     const land = () => { add(id, talla); doBump(); setAdded({ id, talla, k: Date.now() }); };
     if (fly.current) fly.current.fly(src, rect, land); else land();
   }, [byId, add, doBump]);
 
-  const productLink = useCallback((id: string) => `${location.origin}/p/${encodeURIComponent(id)}`, []);
+  const productLink = useCallback((id: string) => `${typeof location === "undefined" ? "" : location.origin}/p/${encodeURIComponent(id)}`, []);
 
   const ctx: Ctx = { productos, byId, A, CM, view, go, openProduct, openQuick: setQuick, flyToCart, toast, productLink };
   const style = { "--ink": A.colorPrincipal || "#111", "--bg": A.colorFondo || "#f3f0ea" } as CSSProperties;

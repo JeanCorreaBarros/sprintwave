@@ -1,3 +1,4 @@
+import type { Portada } from "./portada";
 import type { ConfigPrecios } from "./pricing";
 
 export type Talla = { talla: string; stock: number; precio: number; precioAntes: number | null };
@@ -33,6 +34,7 @@ export type AjustesPublicos = {
   ocultos: string[];
   beneficios: Beneficio[];
   tablaTallas: [string, number][];
+  portada: Portada;
 };
 
 export type Ajustes = AjustesPublicos & ConfigPrecios & {

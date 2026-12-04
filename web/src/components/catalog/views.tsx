@@ -6,6 +6,8 @@ import { useCart } from "@/lib/cart";
 import { cmTxt, norm, pct, waUrl } from "@/lib/format";
 import type { Producto } from "@/lib/types";
 import { useCatalog } from "./context";
+import { Hero } from "./Hero";
+import { nuevaSlide, PORTADA_DEFAULT, type Slide } from "@/lib/portada";
 import { ProductCard } from "./ProductCard";
 
 const ICONS: Record<string, typeof Ruler> = { ruler: Ruler, camera: Camera, chat: MessageCircle, bag: ShoppingBag, home: HomeIcon };
@@ -34,34 +36,22 @@ function Head({ title, action, onAction }: { title: string; action?: string; onA
 
 // ---------- INICIO ----------
 export function HomeView() {
-  const { productos, A, go } = useCatalog();
+  const { productos, A, go, openProduct } = useCatalog();
   const avail = useMemo(() => productos.filter((p) => p.disponible), [productos]);
-  const hero = avail.find((p) => p.imagenes.length) || productos[0];
+  const fotos = useMemo(() => avail.filter((p) => p.imagenes.length).slice(0, 8).map((p) => p.imagenes[0]), [avail]);
+  const accion = (sl: Slide) => {
+    if (sl.accion === "promo") go("shop", { promo: true });
+    else if (sl.accion === "tallas") go("sizes");
+    else if (sl.accion === "marca") go("shop", { brand: sl.valor });
+    else if (sl.accion === "producto" && sl.valor) openProduct(sl.valor);
+    else go("shop");
+  };
   const promo = useMemo(() => avail.filter((p) => p.precioAntes).sort((a, b) => pct(b) - pct(a)).slice(0, 12), [avail]);
   const brands = countBrands(avail);
-  const lines = (A.heroTitulo || "").split("\n");
   return (
     <div>
-      <section className="relative mt-3.5 flex min-h-[470px] items-end overflow-hidden rounded-[22px] bg-[#d8d2c6] md:min-h-[540px]">
-        {hero && (
-          <motion.img src={hero.imagenes[0]} alt="" className="absolute inset-0 size-full object-cover"
-            initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={{ duration: 1.6, ease: [0.2, 0.7, 0.3, 1] }} />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-black/10 to-black/70" />
-        <div className="relative w-full max-w-md p-6 text-white">
-          <h1 className="font-display text-[46px] font-black leading-[0.95] md:text-7xl">
-            {lines.map((l, i) => (
-              <motion.span key={i} className="block" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.2 + i * 0.12, duration: 0.6, ease: [0.2, 0.7, 0.3, 1] }}>{l}</motion.span>
-            ))}
-          </h1>
-          <motion.p className="mb-5 mt-2 opacity-90" initial={{ opacity: 0 }} animate={{ opacity: 0.9 }} transition={{ delay: 0.5 }}>{A.eslogan}</motion.p>
-          <motion.div className="grid gap-2.5" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6 }}>
-            <button onClick={() => go("shop")} className="h-[50px] rounded-xl bg-ink font-semibold text-white transition active:scale-[.98]">Ver colección</button>
-            <button onClick={() => go("sizes")} className="h-[50px] rounded-xl border-[1.5px] border-white font-semibold transition active:scale-[.98]">¿Cuál es mi talla?</button>
-          </motion.div>
-        </div>
-      </section>
+      <Hero portada={A.portada || PORTADA_DEFAULT} fotos={fotos} onTallas={() => go("sizes")} onAccion={accion}
+        base={nuevaSlide({ id: "base", titulo: A.heroTitulo, texto: A.eslogan, boton: "Ver colección", tallas: true })} />
 
       <Head title="Lo más nuevo" action="Ver todo →" onAction={() => go("shop")} />
       <Rail items={avail.slice(0, 12)} />

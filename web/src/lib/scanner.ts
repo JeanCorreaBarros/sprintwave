@@ -98,8 +98,12 @@ function parseProduct(html: string, rel: string, store: string): Parsed {
   }
 
   const gStart = html.indexOf("product-gallery__slide");
-  const gEnd = html.indexOf("product-gallery__thumb", gStart);
-  const gal = gStart > 0 ? html.slice(gStart, gEnd > 0 ? gEnd : undefined) : "";
+  // La galería termina donde empieza la info del producto (o las miniaturas). Nunca leer hasta el final:
+  // abajo están los "productos relacionados" con fotos de OTROS tenis.
+  const fin = ["product-gallery__thumb", "product-page__info", "product-block"]
+    .map((m) => html.indexOf(m, gStart + 1)).filter((i) => i > gStart);
+  const gEnd = fin.length ? Math.min(...fin) : gStart + 15000;
+  const gal = gStart > 0 ? html.slice(gStart, gEnd) : "";
   let ids = [...new Set([...gal.matchAll(/jumpseller\.com\/[^/]+\/image\/(\d+)\//g)].map((m) => m[1]))];
   if (!ids.length && prod.image) { const m = String(prod.image).match(/image\/(\d+)\//); if (m) ids = [m[1]]; }
   const slug = new URL(store).hostname.split(".")[0];
@@ -124,6 +128,12 @@ async function downloadPhotos(p: Parsed) {
     const imgId = p.fuentes[i].match(/image\/(\d+)\//)![1];
     const file = `${p.id}-${imgId}${i ? "" : "-m"}.webp`;
     const dest = path.join(IMG_DIR, file);
+    // Versión HD (1600 px) para el zoom: <foto>-z.webp
+    const zDest = dest.replace(/\.webp$/, "-z.webp");
+    try { await fs.access(zDest); } catch {
+      const z = await get(p.fuentes[i].replace(/thumb\/\d+\/\d+/, "thumb/1600/2133"));
+      if (z) await fs.writeFile(zDest, Buffer.from(await z.arrayBuffer())).catch(() => {});
+    }
     try { await fs.access(dest); out.push(`/media/img/${file}`); continue; } catch {}
     const r = await get(p.fuentes[i]);
     if (!r) continue;
@@ -190,7 +200,7 @@ async function run(storeUrl: string): Promise<ResumenEscaneo> {
 
   const keep = new Set(products.flatMap((p) => p.imagenes.map((x) => path.basename(x))));
   let removed = 0;
-  for (const f of await fs.readdir(IMG_DIR)) if (!keep.has(f)) { await fs.unlink(path.join(IMG_DIR, f)); removed++; }
+  for (const f of await fs.readdir(IMG_DIR)) if (!keep.has(f) && !keep.has(f.replace(/-z\.webp$/, ".webp"))) { await fs.unlink(path.join(IMG_DIR, f)); removed++; }
 
   const fecha = new Date().toISOString();
   await saveProductosPrivados({ tienda: store, actualizado: fecha, productos: products.map(({ fuentes: _f, ...p }) => p) });

@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
-import { Check, ChevronLeft, ImageIcon, Share2, ShoppingBag } from "lucide-react";
+import { Check, ChevronLeft, ImageIcon, Share2, ShoppingBag, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { cap, cmTxt, inStock, money, waUrl } from "@/lib/format";
@@ -9,6 +9,7 @@ import { WhatsAppIcon } from "../ui/WhatsAppIcon";
 import { BagButton } from "./BagButton";
 import { useCatalog } from "./context";
 import { PromoModal, ShareModal } from "./ShareModals";
+import { ZoomViewer } from "./ZoomViewer";
 
 export function ProductSheet({ p, onClose }: { p: Producto | null; onClose: () => void }) {
   return (
@@ -29,6 +30,7 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
   const miTalla = useCart((s) => s.miTalla);
   const [size, setSize] = useState<string | null>(() => p.tallas.find((t) => t.talla === miTalla && t.stock > 0)?.talla ?? null);
   const [slide, setSlide] = useState(0);
+  const [zoom, setZoom] = useState(false);
   const [added, setAdded] = useState(false);
   const [share, setShare] = useState(false);
   const [promo, setPromo] = useState(false);
@@ -47,10 +49,11 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
     shake.start({ x: [0, -10, 10, -8, 8, -4, 0], transition: { duration: 0.45 } });
     return true;
   };
-  const add = () => {
+  const add = (e: React.MouseEvent<HTMLElement>) => {
     if (needSize()) return;
     const img = gal.current?.querySelectorAll("img")[slide] as HTMLElement | undefined;
-    flyToCart(img || null, p.id, size!);
+    // la foto sale desde el botón que tocó el cliente
+    flyToCart(img || null, p.id, size!, e.currentTarget);
     setAdded(true);
   };
   const buy = () => {
@@ -73,14 +76,18 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
       <div className="flex-1 overflow-y-auto pb-10">
         <div className="mx-auto grid w-full max-w-6xl md:grid-cols-[1.1fr_1fr] md:gap-8 md:p-6">
           {/* Galería */}
-          <div className="md:sticky md:top-6 md:self-start">
+          <div className="relative md:sticky md:top-6 md:self-start">
+            <button onClick={() => setZoom(true)} aria-label="Ampliar foto"
+              className="absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-neutral-900 shadow-md backdrop-blur transition hover:scale-105">
+              <ZoomIn size={15} />Zoom
+            </button>
             <div ref={gal} onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
               className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto bg-card md:rounded-3xl">
               {p.imagenes.map((src, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <motion.img key={src} src={src} alt={`${p.nombre} foto ${i + 1}`} loading={i ? "lazy" : "eager"}
+                <motion.img key={src} src={src} alt={`${p.nombre} foto ${i + 1}`} loading={i ? "lazy" : "eager"} onClick={() => setZoom(true)}
                   initial={i === 0 ? { scale: 1.08, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.5 }}
-                  className="aspect-square w-full flex-none snap-center object-cover" />
+                  className="aspect-square w-full flex-none cursor-zoom-in snap-center object-cover" />
               ))}
             </div>
             {p.imagenes.length > 1 && (
@@ -176,6 +183,12 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
       </div>
       <ShareModal open={share} onClose={() => setShare(false)} p={p} onImage={() => { setShare(false); setPromo(true); }} />
       <PromoModal open={promo} onClose={() => setPromo(false)} p={p} />
+      <AnimatePresence>
+        {zoom && <ZoomViewer fotos={p.imagenes} inicio={slide} alt={p.nombre} onClose={(i) => {
+          setZoom(false);
+          gal.current?.scrollTo({ left: i * gal.current.clientWidth, behavior: "instant" as ScrollBehavior });
+        }} />}
+      </AnimatePresence>
     </>
   );
 }

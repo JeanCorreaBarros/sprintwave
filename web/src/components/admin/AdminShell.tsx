@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { Activity, Calculator, ClipboardList, ExternalLink, Gauge, Image as ImageIcon, LogOut, Package, Settings, Store, Tags } from "lucide-react";
+import { Activity, Calculator, GalleryHorizontal, ClipboardList, ExternalLink, Gauge, Image as ImageIcon, LogOut, Package, Settings, Store, Tags } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -14,6 +14,7 @@ const NAV = [
   ["/admin/pedidos", "Pedidos", ClipboardList],
   ["/admin/calculadora", "Calculadora de pedido", Calculator],
   ["/admin/promos", "Estudio de promos IA", ImageIcon],
+  ["/admin/portada", "Portada", GalleryHorizontal],
   ["/admin/negocio", "Mi negocio y logo", Store],
   ["/admin/ajustes", "Ajustes", Settings],
 ] as const;

@@ -14,7 +14,7 @@ export type Ctx = {
   openProduct: (id: string) => void;
   openQuick: (id: string) => void;
   /** Hace volar la foto desde `from` hasta la bolsa y luego agrega el producto */
-  flyToCart: (from: HTMLElement | null, id: string, talla: string) => void;
+  flyToCart: (from: HTMLElement | null, id: string, talla: string, origen?: HTMLElement | null) => void;
   toast: (msg: string) => void;
   productLink: (id: string) => string;
 };
