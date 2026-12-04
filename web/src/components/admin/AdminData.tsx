@@ -1,0 +1,67 @@
+"use client";
+import { AnimatePresence, motion } from "motion/react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import type { Ajustes, ProductoPrivado } from "@/lib/types";
+
+export type AjustesPanel = Ajustes & { openaiConfigurada: boolean; openaiDesdeEnv: boolean; openaiKeyFinal: string };
+
+type Data = {
+  A: AjustesPanel | null;
+  productos: ProductoPrivado[];
+  actualizado: string | null;
+  reload: () => Promise<void>;
+  save: (patch: Partial<Ajustes> & { borrarOpenaiKey?: boolean }) => Promise<AjustesPanel>;
+  toast: (m: string, kind?: "ok" | "err") => void;
+};
+const Ctx = createContext<Data | null>(null);
+export const useAdmin = () => { const c = useContext(Ctx); if (!c) throw new Error("AdminData"); return c; };
+
+export async function api<T = unknown>(url: string, body?: unknown, method?: string): Promise<T> {
+  const r = await fetch(url, body !== undefined
+    ? { method: method || "POST", headers: body instanceof FormData ? undefined : { "Content-Type": "application/json" }, body: body instanceof FormData ? body : JSON.stringify(body) }
+    : { method: method || "GET" });
+  if (r.status === 401) { location.href = "/admin/login"; throw new Error("Sesión vencida"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+  return j as T;
+}
+
+export function AdminDataProvider({ children }: { children: ReactNode }) {
+  const [A, setA] = useState<AjustesPanel | null>(null);
+  const [productos, setProductos] = useState<ProductoPrivado[]>([]);
+  const [actualizado, setActualizado] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<{ k: number; m: string; kind: string }[]>([]);
+  const toast = useCallback((m: string, kind: "ok" | "err" = "ok") => {
+    const k = Date.now() + Math.random();
+    setToasts((t) => [...t, { k, m, kind }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.k !== k)), 2800);
+  }, []);
+  const reload = useCallback(async () => {
+    const [a, d] = await Promise.all([api<AjustesPanel>("/api/admin/settings"), api<{ productos: ProductoPrivado[]; actualizado: string | null }>("/api/admin/products")]);
+    setA(a); setProductos(d.productos); setActualizado(d.actualizado);
+  }, []);
+  const save = useCallback(async (patch: Partial<Ajustes>) => {
+    const a = await api<AjustesPanel>("/api/admin/settings", patch);
+    setA(a); return a;
+  }, []);
+  useEffect(() => { reload().catch((e) => toast(e.message, "err")); }, [reload, toast]);
+
+  return (
+    <Ctx.Provider value={{ A, productos, actualizado, reload, save, toast }}>
+      {children}
+      <div className="pointer-events-none fixed bottom-6 right-6 z-[100] flex flex-col items-end gap-2">
+        <AnimatePresence>
+          {toasts.map((t) => (
+            <motion.div key={t.k} layout initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 60, opacity: 0 }}
+              className={`rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg ${t.kind === "err" ? "bg-red-600" : "bg-neutral-900"}`}>{t.m}</motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </Ctx.Provider>
+  );
+}
+
+/** Costo real de un par: precio de la tienda con o sin descuento mayorista */
+export function costoPar(precioTienda: number, A: Pick<Ajustes, "descuentoMayorista">, mayorista: boolean) {
+  return Math.round(precioTienda * (mayorista ? 1 - (A.descuentoMayorista || 0) / 100 : 1));
+}

@@ -1,0 +1,87 @@
+"use client";
+import { ExternalLink, Pencil, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { costoPar, useAdmin } from "@/components/admin/AdminData";
+import { ProductPriceEditor } from "@/components/admin/ProductPriceEditor";
+import { Card, inputCls, Page, Pill, Switch } from "@/components/admin/ui";
+import { money } from "@/lib/format";
+import { aplicarPrecios } from "@/lib/pricing";
+import type { ProductoPrivado } from "@/lib/types";
+
+export default function Productos() {
+  const { A, productos, save, toast } = useAdmin();
+  const [q, setQ] = useState("");
+  const [brand, setBrand] = useState("");
+  const [filter, setFilter] = useState("");
+  const [limit, setLimit] = useState(60);
+  const [edit, setEdit] = useState<ProductoPrivado | null>(null);
+  const marcas = useMemo(() => [...new Set(productos.map((p) => p.marca))].sort(), [productos]);
+  const rows = useMemo(() => {
+    if (!A) return [];
+    const hidden = new Set(A.ocultos);
+    return productos.map((p) => {
+      const r = aplicarPrecios(p, A);
+      return { p, r, hidden: hidden.has(p.id), custom: !!A.preciosProducto?.[p.id], costo: costoPar(p.precio, A, true) };
+    }).filter(({ p, hidden, custom }) =>
+      (!q || (p.nombre + " " + p.marca).toLowerCase().includes(q.toLowerCase())) && (!brand || p.marca === brand) &&
+      (!filter || (filter === "stock" && p.disponible) || (filter === "out" && !p.disponible) || (filter === "promo" && p.precioAntes) || (filter === "hidden" && hidden) || (filter === "custom" && custom)));
+  }, [productos, A, q, brand, filter]);
+  if (!A) return null;
+
+  const toggle = async (id: string, visible: boolean) => {
+    const s = new Set(A.ocultos);
+    if (visible) s.delete(id); else s.add(id);
+    await save({ ocultos: [...s] });
+    toast(visible ? "Visible en el catálogo" : "Oculto del catálogo");
+  };
+
+  return (
+    <Page title="Productos" sub={`Costo = precio de la tienda −${A.descuentoMayorista}% (desde ${A.minimoMayorista} pares). Solo tú ves esta pantalla.`}>
+      <Card>
+        <div className="mb-3 flex flex-wrap gap-2">
+          <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-neutral-200 px-3"><Search size={16} className="text-neutral-400" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…" className="h-10 flex-1 outline-none" /></label>
+          <select value={brand} onChange={(e) => setBrand(e.target.value)} className={`${inputCls} !w-auto`}><option value="">Todas las marcas</option>{marcas.map((m) => <option key={m}>{m}</option>)}</select>
+          <select value={filter} onChange={(e) => setFilter(e.target.value)} className={`${inputCls} !w-auto`}>
+            <option value="">Todos</option><option value="stock">Con stock</option><option value="out">Agotados</option><option value="promo">Promo de la tienda</option><option value="custom">Con precio personalizado</option><option value="hidden">Ocultos</option>
+          </select>
+          <span className="self-center text-sm text-neutral-500">{rows.length} productos</span>
+        </div>
+        <div className="overflow-auto rounded-xl border border-neutral-100">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead className="sticky top-0 z-10 bg-white text-left text-[11px] uppercase tracking-wider text-neutral-500">
+              <tr><th className="p-2.5" /><th className="p-2.5">Producto</th><th className="p-2.5">Tallas (stock)</th><th className="p-2.5 text-right">Tienda</th><th className="p-2.5 text-right">Tu precio</th><th className="p-2.5 text-right">Tu costo</th><th className="p-2.5 text-right">Margen</th><th className="p-2.5">Visible</th><th /></tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, limit).map(({ p, r, hidden, custom, costo }) => (
+                <tr key={p.id} className={`border-t border-neutral-100 transition-colors hover:bg-neutral-50 ${hidden ? "opacity-50" : ""}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <td className="p-2.5"><img src={p.imagenes[0]} alt="" loading="lazy" className="size-12 rounded-lg object-cover" /></td>
+                  <td className="p-2.5">
+                    <div className="font-semibold">{p.nombre}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-neutral-500">{p.marca}
+                      {!p.disponible && <Pill tone="red">Agotado</Pill>}
+                      {p.precioAntes && <Pill tone="amber">Promo tienda</Pill>}
+                      {custom && <Pill tone="blue">Precio propio</Pill>}
+                      <a href={p.url} target="_blank" rel="noopener" className="inline-flex items-center gap-0.5 hover:text-neutral-900">proveedor <ExternalLink size={11} /></a>
+                    </div>
+                  </td>
+                  <td className="p-2.5"><div className="flex max-w-[230px] flex-wrap gap-0.5">{p.tallas.map((t) => (
+                    <span key={t.talla} title={`${t.stock} en stock`} className={`rounded px-1 text-[11px] font-semibold ${t.stock > 0 ? "bg-neutral-100" : "text-neutral-300 line-through"}`}>{t.talla}{t.stock > 0 && <sup className="text-neutral-400">{t.stock}</sup>}</span>))}</div></td>
+                  <td className="p-2.5 text-right text-neutral-500">{money(p.precio)}{p.precioAntes && <s className="block text-[11px]">{money(p.precioAntes)}</s>}</td>
+                  <td className="p-2.5 text-right font-bold">{money(r.precio)}{r.precioAntes && <s className="block text-[11px] font-normal text-neutral-400">{money(r.precioAntes)}</s>}</td>
+                  <td className="p-2.5 text-right font-semibold text-neutral-600">{money(costo)}</td>
+                  <td className={`p-2.5 text-right font-bold ${r.precio - costo < 0 ? "text-red-600" : "text-emerald-600"}`}>{money(r.precio - costo)}</td>
+                  <td className="p-2.5"><Switch on={!hidden} onChange={(v) => toggle(p.id, v)} /></td>
+                  <td className="p-2.5"><button onClick={() => setEdit(p)} className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-neutral-100"><Pencil size={13} />Precio</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {rows.length > limit && <button onClick={() => setLimit(limit + 60)} className="mx-auto mt-3 block text-sm font-semibold underline">Ver más ({rows.length - limit})</button>}
+      </Card>
+      <ProductPriceEditor p={edit} onClose={() => setEdit(null)} />
+    </Page>
+  );
+}

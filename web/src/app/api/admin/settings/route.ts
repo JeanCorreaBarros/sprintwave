@@ -1,0 +1,29 @@
+import { requireAdmin } from "@/lib/guard";
+import { ajustesPanel, getAjustes, saveAjustes } from "@/lib/store";
+import type { Ajustes } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+const EDITABLE: (keyof Ajustes)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible", "instagram",
+  "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "urlTienda", "descuentoMayorista",
+  "minimoMayorista", "reglasPrecio", "preciosProducto", "politicaPromo", "redondeo", "costoEnvio", "cobroEnvio", "openaiKey", "openaiModeloImagen", "openaiModeloTexto"];
+
+export async function GET() {
+  const deny = await requireAdmin(); if (deny) return deny;
+  return Response.json(ajustesPanel(await getAjustes()));
+}
+
+export async function POST(req: Request) {
+  const deny = await requireAdmin(); if (deny) return deny;
+  const body = await req.json();
+  const patch: Record<string, unknown> = {};
+  for (const k of EDITABLE) if (k in body) patch[k] = body[k];
+  if (patch.openaiKey === "" || patch.openaiKey == null) delete patch.openaiKey; // vacío = no cambiar
+  if (body.borrarOpenaiKey) patch.openaiKey = "";
+  if (typeof patch.whatsapp === "string") {
+    let w = patch.whatsapp.replace(/\D/g, "");
+    if (w.length === 10) w = "57" + w;
+    patch.whatsapp = w;
+  }
+  return Response.json(ajustesPanel(await saveAjustes(patch as Partial<Ajustes>)));
+}

@@ -1,0 +1,87 @@
+import "server-only";
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { DATA_DIR, getCatalogoPublico } from "./store";
+
+export const PEDIDOS_DIR = path.join(DATA_DIR, "pedidos");
+
+export type EstadoPedido = "nuevo" | "confirmado" | "pagado" | "enviado" | "entregado" | "cancelado";
+export type LineaPedido = { id: string; nombre: string; marca: string; modelo: string; talla: string; qty: number; precio: number; precioAntes: number | null; imagen: string };
+export type Pedido = {
+  id: string;
+  fecha: string;
+  estado: EstadoPedido;
+  items: LineaPedido[];
+  pares: number;
+  total: number;
+  ahorro: number;
+  cliente: { nombre: string; ciudad: string; direccion: string; nota: string };
+  imagen: boolean;
+  notaInterna?: string;
+};
+
+const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export function nuevoId(n = 8) {
+  let s = "";
+  for (const b of crypto.randomBytes(n)) s += ALPHA[b % ALPHA.length];
+  return s;
+}
+export const idValido = (id: string) => /^[A-Z2-9]{8}$/.test(id);
+
+const clip = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+
+/** Crea el pedido recalculando TODO en el servidor (nunca se confía en precios del navegador) */
+export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string> }) {
+  const raw = Array.isArray(input.items) ? input.items.slice(0, 30) : [];
+  if (!raw.length) throw new Error("El pedido está vacío");
+  const { productos } = await getCatalogoPublico();
+  const byId = new Map(productos.map((p) => [p.id, p]));
+  const items: LineaPedido[] = [];
+  for (const it of raw) {
+    const p = byId.get(String(it.id));
+    if (!p) continue;
+    const t = p.tallas.find((x) => x.talla === String(it.talla));
+    if (!t || t.stock <= 0) continue;
+    const qty = Math.min(Math.max(Math.floor(Number(it.qty) || 1), 1), Math.min(t.stock, 20));
+    items.push({ id: p.id, nombre: p.nombre, marca: p.marca, modelo: p.modelo, talla: t.talla, qty, precio: t.precio, precioAntes: t.precioAntes, imagen: p.imagenes[0] || "" });
+  }
+  if (!items.length) throw new Error("Los productos ya no están disponibles");
+  const c = input.cliente || {};
+  const pedido: Pedido = {
+    id: nuevoId(),
+    fecha: new Date().toISOString(),
+    estado: "nuevo",
+    items,
+    pares: items.reduce((a, l) => a + l.qty, 0),
+    total: items.reduce((a, l) => a + l.precio * l.qty, 0),
+    ahorro: items.reduce((a, l) => a + ((l.precioAntes || l.precio) - l.precio) * l.qty, 0),
+    cliente: { nombre: clip(c.nombre, 80), ciudad: clip(c.ciudad, 60), direccion: clip(c.direccion, 160), nota: clip(c.nota, 200) },
+    imagen: false,
+  };
+  await fs.mkdir(PEDIDOS_DIR, { recursive: true });
+  await fs.writeFile(path.join(PEDIDOS_DIR, pedido.id + ".json"), JSON.stringify(pedido, null, 2));
+  return pedido;
+}
+
+export async function getPedido(id: string): Promise<Pedido | null> {
+  if (!idValido(id)) return null;
+  try { return JSON.parse(await fs.readFile(path.join(PEDIDOS_DIR, id + ".json"), "utf8")); } catch { return null; }
+}
+export async function savePedido(p: Pedido) {
+  await fs.writeFile(path.join(PEDIDOS_DIR, p.id + ".json"), JSON.stringify(p, null, 2));
+}
+export async function listPedidos(): Promise<Pedido[]> {
+  let files: string[] = [];
+  try { files = await fs.readdir(PEDIDOS_DIR); } catch {}
+  const out: Pedido[] = [];
+  for (const f of files.filter((x) => x.endsWith(".json"))) {
+    try { out.push(JSON.parse(await fs.readFile(path.join(PEDIDOS_DIR, f), "utf8"))); } catch {}
+  }
+  return out.sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
+/** Token firmado para que el navegador que creó el pedido suba su comprobante */
+export function uploadToken(id: string) {
+  return crypto.createHmac("sha256", process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || "x").update("img." + id).digest("base64url");
+}

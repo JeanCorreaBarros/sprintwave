@@ -1,0 +1,36 @@
+"use client";
+import { useEffect, useRef } from "react";
+import { useCart } from "@/lib/cart";
+
+const NOMBRES: Record<string, string> = { home: "Inicio", shop: "Tienda", sizes: "Guía de tallas", bag: "Pedido" };
+
+/** Avisa al servidor que hay alguien viendo el catálogo (para "En vivo" del panel) */
+export function useLatido(view: string, producto: string | null) {
+  const pares = useCart((s) => s.items.reduce((a, i) => a + i.qty, 0));
+  const est = useRef({ view, producto, pares });
+  est.current = { view, producto, pares };
+  const sid = useRef("");
+
+  const enviar = (extra: Record<string, unknown> = {}) => {
+    if (!sid.current) return;
+    const body = JSON.stringify({ sid: sid.current, pagina: NOMBRES[est.current.view] || est.current.view, producto: est.current.producto, carrito: est.current.pares, ...extra });
+    if (extra.salir && navigator.sendBeacon) navigator.sendBeacon("/api/v", new Blob([body], { type: "application/json" }));
+    else fetch("/api/v", { method: "POST", body, keepalive: true }).catch(() => {});
+  };
+
+  useEffect(() => {
+    try {
+      sid.current = localStorage.getItem("v-sid") || "";
+      if (!sid.current) { sid.current = crypto.randomUUID().replace(/-/g, "").slice(0, 20); localStorage.setItem("v-sid", sid.current); }
+    } catch { sid.current = Math.random().toString(36).slice(2, 14); }
+    enviar({ ref: document.referrer, nueva: true });
+    const t = setInterval(() => { if (document.visibilityState === "visible") enviar(); }, 25_000);
+    const vis = () => (document.visibilityState === "visible" ? enviar() : enviar({ salir: true }));
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("pagehide", vis);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", vis); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // cambio de página o producto → latido inmediato
+  useEffect(() => { enviar(); }, [view, producto, pares]); // eslint-disable-line react-hooks/exhaustive-deps
+}

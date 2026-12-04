@@ -1,0 +1,81 @@
+"use client";
+import { AnimatePresence, motion } from "motion/react";
+import { RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { api, useAdmin } from "@/components/admin/AdminData";
+import { Btn, Card, inputCls, Page, Stat } from "@/components/admin/ui";
+import type { EstadoEscaneo } from "@/lib/types";
+
+const STAGES: Record<string, string> = { catalogo: "Recorriendo el catálogo…", productos: "Leyendo productos, tallas y precios…", fotos: "Descargando fotos…" };
+
+export default function Dashboard() {
+  const { A, productos, actualizado, reload, toast } = useAdmin();
+  const [url, setUrl] = useState("");
+  const [scan, setScan] = useState<EstadoEscaneo | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const was = useRef(false);
+  useEffect(() => { if (A && !url) setUrl(A.urlTienda); }, [A, url]);
+  useEffect(() => {
+    const es = new EventSource("/api/admin/scan");
+    es.onmessage = (e) => {
+      const s: EstadoEscaneo = JSON.parse(e.data);
+      setScan(s);
+      if (was.current && !s.corriendo) { reload(); if (s.resultado) toast("Catálogo actualizado ✔"); }
+      was.current = s.corriendo;
+    };
+    return () => es.close();
+  }, [reload, toast]);
+  useEffect(() => { logRef.current?.scrollTo({ top: 1e9 }); }, [scan?.log.length]);
+
+  const ocultos = new Set(A?.ocultos || []);
+  const stock = productos.filter((p) => p.disponible && !ocultos.has(p.id)).length;
+  const promo = productos.filter((p) => p.precioAntes).length;
+  const w = scan ? ({ catalogo: [0, 10], productos: [10, 60], fotos: [70, 30] } as Record<string, number[]>)[scan.etapa] || [0, 0] : [0, 0];
+  const pct = scan?.corriendo ? w[0] + (scan.total ? (scan.hecho / scan.total) * w[1] : 0) : scan?.resultado ? 100 : 0;
+  const d = actualizado ? new Date(actualizado) : null;
+  const ago = d ? Math.round((Date.now() - d.getTime()) / 36e5) : 0;
+
+  return (
+    <Page title="Panel de administración" sub="Escanea tu tienda proveedora para actualizar productos, tallas, stock y precios.">
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Productos" value={productos.length} sub={ocultos.size ? `${ocultos.size} oculto(s)` : "todos visibles"} />
+        <Stat label="Con stock" value={stock} sub="visibles para el cliente" />
+        <Stat label="En promoción" value={promo} sub="con descuento de la tienda" />
+        <Stat label="Actualizado" value={<span className="text-[18px]">{d ? d.toLocaleDateString("es-CO", { day: "numeric", month: "short" }) + " · " + d.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }) : "Nunca"}</span>}
+          sub={d ? (ago < 1 ? "hace menos de 1 hora" : ago < 48 ? `hace ${ago} h` : `hace ${Math.round(ago / 24)} días`) : "Escanea para empezar"} />
+      </div>
+
+      <Card title="🔄 Escanear / actualizar productos">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://tutienda.jumpseller.com/" className={inputCls} />
+          <Btn variant="green" disabled={scan?.corriendo} onClick={() => api("/api/admin/scan", { url }).catch((e) => toast(e.message, "err"))}>
+            <RefreshCw size={16} className={scan?.corriendo ? "animate-spin" : ""} />{scan?.corriendo ? "Escaneando…" : "Escanear ahora"}
+          </Btn>
+        </div>
+        <p className="mt-2 text-[12.5px] text-neutral-500">Pega el link de la tienda Jumpseller. Lee referencias, marcas, tallas con stock, precios con descuento y fotos (1–3 min). Las fotos ya descargadas no se vuelven a bajar. Tus reglas de precios se aplican solas después de escanear.</p>
+        <AnimatePresence>
+          {scan && (scan.corriendo || scan.log.length > 0) && (
+            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+              <div className="mb-2 mt-4 h-2.5 overflow-hidden rounded-full bg-neutral-100">
+                <motion.div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-600" animate={{ width: `${pct}%` }} transition={{ ease: "easeOut" }} />
+              </div>
+              <div className="mb-2 flex justify-between text-sm">
+                <b>{scan.error ? `❌ ${scan.error}` : !scan.corriendo && scan.resultado ? `✅ Listo: ${scan.resultado.total} productos (${scan.resultado.conStock} con stock, ${scan.resultado.enPromo} en promo)` : STAGES[scan.etapa] || ""}</b>
+                <span className="text-neutral-500">{scan.corriendo && scan.total ? `${scan.hecho} / ${scan.total}` : ""}</span>
+              </div>
+              <div ref={logRef} className="max-h-44 overflow-auto whitespace-pre-wrap rounded-xl bg-neutral-950 p-3 font-mono text-xs leading-relaxed text-emerald-200">{scan.log.join("\n")}</div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Card>
+
+      <Card title="🔒 Qué ve tu cliente y qué no">
+        <ul className="grid gap-1.5 text-sm text-neutral-600">
+          <li>✅ Ve: tus precios de venta (con tus reglas), tallas, fotos, tu logo y tu WhatsApp.</li>
+          <li>🚫 Nunca ve: el link ni el nombre del proveedor, tu costo, el descuento mayorista ni tus márgenes.</li>
+          <li>🔐 Este panel está protegido con contraseña.</li>
+        </ul>
+      </Card>
+    </Page>
+  );
+}

@@ -1,0 +1,13 @@
+services:
+  catalogo:
+    build: ./web
+    container_name: catalogo-tenis
+    restart: unless-stopped
+    ports:
+      - "4321:3000"
+    env_file: .env
+    environment:
+      DATA_DIR: /app/data
+    volumes:
+      # Productos, fotos, logo, ajustes e imágenes IA viven fuera del contenedor
+      - ./data:/app/data

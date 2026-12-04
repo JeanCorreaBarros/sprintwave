@@ -1,0 +1,132 @@
+"use client";
+import { AnimatePresence, motion } from "motion/react";
+import { Grid2x2, Home, Ruler, Search, ShoppingBag } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCart } from "@/lib/cart";
+import type { AjustesPublicos, Producto } from "@/lib/types";
+import { BagButton } from "./BagButton";
+import { BagView } from "./BagView";
+import { CatalogCtx, type Ctx, type View } from "./context";
+import { FlyLayer, type FlyHandle } from "./FlyLayer";
+import { AddedDrawer, BagBar, QuickAdd, Toasts } from "./Overlays";
+import { ProductSheet } from "./ProductSheet";
+import { useLatido } from "./useLatido";
+import { HomeView, ShopView, SizesView, type ShopFilters } from "./views";
+
+const HASH: Record<View, string> = { home: "", shop: "#tienda", sizes: "#tallas", bag: "#pedido" };
+const fromHash = (h: string): View => (Object.entries(HASH).find(([, v]) => v && v === h)?.[0] as View) || "home";
+
+export function CatalogApp({ productos, ajustes: A, initialProductId }: { productos: Producto[]; ajustes: AjustesPublicos; initialProductId?: string }) {
+  const byId = useMemo(() => Object.fromEntries(productos.map((p) => [p.id, p])), [productos]);
+  const CM = useMemo(() => Object.fromEntries(A.tablaTallas), [A.tablaTallas]);
+  const [view, setView] = useState<View>("home");
+  const [pid, setPid] = useState<string | null>(initialProductId && byId[initialProductId] ? initialProductId : null);
+  const [quick, setQuick] = useState<string | null>(null);
+  const [added, setAdded] = useState<{ id: string; talla: string; k: number } | null>(null);
+  const [toasts, setToasts] = useState<{ k: number; msg: string }[]>([]);
+  const [f, setFState] = useState<ShopFilters>({ q: "", brand: "", stock: true, promo: false, sort: "new" });
+  const fly = useRef<FlyHandle>(null);
+  const add = useCart((s) => s.add);
+  const doBump = useCart((s) => s.doBump);
+
+  // Carrito guardado en el teléfono: se carga después de hidratar
+  useEffect(() => { useCart.persist.rehydrate(); }, []);
+  useLatido(view, pid ? byId[pid]?.nombre || pid : null);
+  // Vista inicial desde el hash y navegación atrás/adelante
+  useEffect(() => {
+    setView(fromHash(location.hash));
+    if (initialProductId) history.replaceState({ p: initialProductId, root: true }, "", location.href);
+    const onPop = () => {
+      const m = location.pathname.match(/^\/p\/([^/]+)/);
+      setPid(m ? decodeURIComponent(m[1]) : null);
+      setView(fromHash(location.hash));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [initialProductId]);
+  useEffect(() => { document.body.style.overflow = pid ? "hidden" : ""; }, [pid]);
+
+  const toast = useCallback((msg: string) => {
+    const k = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-2), { k, msg }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.k !== k)), 2400);
+  }, []);
+
+  const go = useCallback<Ctx["go"]>((v, opts) => {
+    if (opts?.brand !== undefined || opts?.promo) setFState((s) => ({ ...s, brand: opts.brand ?? s.brand, promo: opts.promo ?? s.promo }));
+    setPid(null);
+    setView(v);
+    history.pushState(null, "", "/" + HASH[v]);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  }, []);
+
+  const openProduct = useCallback((id: string) => {
+    setQuick(null);
+    setPid(id);
+    history.pushState({ p: id }, "", `/p/${encodeURIComponent(id)}`);
+  }, []);
+  const closeProduct = useCallback(() => {
+    if (history.state?.p && !history.state?.root) history.back();
+    else { setPid(null); history.replaceState(null, "", "/" + HASH[view]); }
+  }, [view]);
+
+  const flyToCart = useCallback<Ctx["flyToCart"]>((from, id, talla) => {
+    const p = byId[id]; if (!p) return;
+    const src = (from as HTMLImageElement | null)?.src || p.imagenes[0];
+    const rect = from?.getBoundingClientRect() || new DOMRect(innerWidth / 2 - 80, innerHeight / 2 - 80, 160, 160);
+    const land = () => { add(id, talla); doBump(); setAdded({ id, talla, k: Date.now() }); };
+    if (fly.current) fly.current.fly(src, rect, land); else land();
+  }, [byId, add, doBump]);
+
+  const productLink = useCallback((id: string) => `${location.origin}/p/${encodeURIComponent(id)}`, []);
+
+  const ctx: Ctx = { productos, byId, A, CM, view, go, openProduct, openQuick: setQuick, flyToCart, toast, productLink };
+  const style = { "--ink": A.colorPrincipal || "#111", "--bg": A.colorFondo || "#f3f0ea" } as CSSProperties;
+  const tabs: [View, string, typeof Home][] = [["home", "Inicio", Home], ["shop", "Tienda", Grid2x2], ["sizes", "Tallas", Ruler], ["bag", "Pedido", ShoppingBag]];
+
+  return (
+    <CatalogCtx.Provider value={ctx}>
+      <div style={style} className="min-h-dvh bg-bg text-ink">
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-bg/90 px-3 py-2.5 backdrop-blur-md">
+          <motion.button whileTap={{ scale: 0.85 }} onClick={() => go("home")} aria-label="Inicio" className="grid size-10 place-items-center rounded-full hover:bg-soft"><Home size={21} /></motion.button>
+          <button onClick={() => go("home")} className="font-display text-[17px] font-extrabold tracking-[.32em] pl-[.32em]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {A.logo ? <img src={A.logo} alt={A.nombre} className="h-[34px]" /> : A.nombre}
+          </button>
+          <div className="flex">
+            <motion.button whileTap={{ scale: 0.85 }} aria-label="Buscar" className="grid size-10 place-items-center rounded-full hover:bg-soft"
+              onClick={() => { go("shop"); setTimeout(() => document.getElementById("buscar")?.focus(), 80); }}><Search size={21} /></motion.button>
+            <BagButton />
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-[1180px] px-4 pb-[calc(110px+env(safe-area-inset-bottom))]">
+          <AnimatePresence mode="wait">
+            <motion.div key={view} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
+              {view === "home" && <HomeView />}
+              {view === "shop" && <ShopView f={f} setF={(p) => setFState((s) => ({ ...s, ...p }))} />}
+              {view === "sizes" && <SizesView />}
+              {view === "bag" && <BagView />}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-line bg-card pt-1.5">
+          {tabs.map(([v, label, I]) => (
+            <button key={v} onClick={() => go(v)} className={`relative flex flex-col items-center gap-0.5 px-4 pb-1.5 pt-1 text-[10.5px] uppercase tracking-wider ${view === v ? "font-bold text-ink" : "text-muted"}`}>
+              {view === v && <motion.span layoutId="tab" className="absolute -top-1.5 h-[3px] w-8 rounded-full bg-ink" />}
+              <motion.span animate={{ y: view === v ? -1 : 0, scale: view === v ? 1.1 : 1 }}><I size={21} /></motion.span>{label}
+            </button>
+          ))}
+        </nav>
+
+        <BagBar hidden={view === "bag" || !!added} />
+        <ProductSheet p={pid ? byId[pid] : null} onClose={closeProduct} />
+        <QuickAdd p={quick ? byId[quick] : null} onClose={() => setQuick(null)} />
+        <AddedDrawer item={added} onClose={() => setAdded(null)} />
+        <Toasts items={toasts} />
+        <FlyLayer ref={fly} />
+      </div>
+    </CatalogCtx.Provider>
+  );
+}

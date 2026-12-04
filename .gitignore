@@ -1,0 +1,17 @@
+# Secretos (contraseñas, llaves)
+.env
+.env.*
+!.env.example
+
+# Datos privados del negocio: productos, fotos, pedidos, visitas, proveedor
+data/
+_v1/
+
+# Dependencias y builds
+node_modules/
+web/.next/
+*.tsbuildinfo
+
+# Local
+.claude/settings.local.json
+.DS_Store

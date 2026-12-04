@@ -1,0 +1,97 @@
+import "server-only";
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { Ajustes, AjustesPublicos, Producto, ProductoPrivado } from "./types";
+import { aplicarPrecios, PRECIOS_DEFAULT } from "./pricing";
+
+/** Carpeta de datos: en Docker es /app/data (volumen); en desarrollo, ../data */
+export const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), "..", "data");
+export const IMG_DIR = path.join(DATA_DIR, "img");
+export const AI_DIR = path.join(DATA_DIR, "ai");
+const AJUSTES = path.join(DATA_DIR, "ajustes.json");
+const PRODUCTOS = path.join(DATA_DIR, "productos-privado.json");
+
+export const DEFAULTS: Ajustes = {
+  ...PRECIOS_DEFAULT,
+  urlTienda: "",
+  nombre: "LUXE STEP",
+  eslogan: "Estilo. Comodidad. Entrega.",
+  heroTitulo: "PISA\nCON ESTILO.",
+  whatsapp: "573017940950",
+  whatsappVisible: "301 794 0950",
+  instagram: "",
+  logo: "",
+  colorPrincipal: "#111111",
+  colorFondo: "#f3f0ea",
+  descuentoMayorista: 15,
+  minimoMayorista: 6,
+  costoEnvio: 15000,
+  cobroEnvio: 0,
+  openaiKey: "",
+  openaiModeloImagen: "gpt-image-1",
+  openaiModeloTexto: "gpt-4.1-mini",
+  ocultos: [],
+  beneficios: [
+    { icono: "ruler", titulo: "Asesoría de talla", texto: "Te ayudamos a elegir tu talla exacta por WhatsApp." },
+    { icono: "camera", titulo: "Fotos reales", texto: "Lo que ves es lo que recibes." },
+    { icono: "chat", titulo: "Pedido fácil", texto: "Eliges, nos escribes y listo." },
+  ],
+  tablaTallas: [["33", 22.5], ["34", 23], ["35", 23.5], ["36", 24], ["37", 24.5], ["38", 25],
+    ["39", 26], ["40", 26.5], ["41", 27.5], ["42", 28.5], ["43", 29.5]],
+};
+
+const PUBLIC_KEYS: (keyof AjustesPublicos)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible",
+  "instagram", "logo", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas"];
+
+async function readJSON<T>(f: string, d: T): Promise<T> {
+  try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return d; }
+}
+
+export async function getAjustes(): Promise<Ajustes> {
+  return { ...DEFAULTS, ...(await readJSON<Partial<Ajustes>>(AJUSTES, {})) };
+}
+export async function saveAjustes(patch: Partial<Ajustes>): Promise<Ajustes> {
+  const a = { ...(await getAjustes()), ...patch };
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(AJUSTES, JSON.stringify(a, null, 2));
+  return a;
+}
+/** Lo único de los ajustes que llega al navegador del cliente */
+export function ajustesPublicos(a: Ajustes): AjustesPublicos {
+  return Object.fromEntries(PUBLIC_KEYS.map((k) => [k, a[k]])) as AjustesPublicos;
+}
+/** Ajustes para el panel: la llave de OpenAI va enmascarada */
+export function ajustesPanel(a: Ajustes) {
+  const key = process.env.OPENAI_API_KEY || a.openaiKey;
+  return { ...a, openaiKey: "", openaiConfigurada: !!key, openaiDesdeEnv: !!process.env.OPENAI_API_KEY,
+    openaiKeyFinal: key ? `••••${key.slice(-4)}` : "" };
+}
+export async function openaiKey() {
+  return process.env.OPENAI_API_KEY || (await getAjustes()).openaiKey;
+}
+
+const toMedia = (p: string) => (p.startsWith("/media/") ? p : "/media/" + p.replace(/^\/+/, ""));
+
+export async function getProductosPrivados(): Promise<{ actualizado: string | null; tienda: string; productos: ProductoPrivado[] }> {
+  const d = await readJSON<{ actualizado?: string; tienda?: string; productos?: ProductoPrivado[] }>(PRODUCTOS, {});
+  return {
+    actualizado: d.actualizado || null,
+    tienda: d.tienda || "",
+    productos: (d.productos || []).map((p) => ({ ...p, imagenes: (p.imagenes || []).map(toMedia) })),
+  };
+}
+export async function saveProductosPrivados(data: { actualizado: string; tienda: string; productos: ProductoPrivado[] }) {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(PRODUCTOS, JSON.stringify(data));
+}
+/** Catálogo público: SIN link del proveedor y sin los productos ocultos */
+export async function getCatalogoPublico(): Promise<{ ajustes: AjustesPublicos; productos: Producto[]; actualizado: string | null }> {
+  const [a, d] = await Promise.all([getAjustes(), getProductosPrivados()]);
+  const ocultos = new Set(a.ocultos);
+  const productos = d.productos.filter((p) => !ocultos.has(p.id)).map(({ url: _url, ...p }) => {
+    // Tus precios de venta; el desglose (costo de tienda) NO sale al navegador
+    const { desglose: _d, ...conPrecio } = aplicarPrecios(p, a);
+    return conPrecio;
+  });
+  return { ajustes: ajustesPublicos(a), productos, actualizado: d.actualizado };
+}
