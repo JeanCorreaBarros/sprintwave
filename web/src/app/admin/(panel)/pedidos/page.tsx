@@ -1,12 +1,13 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { BellOff, BellRing, Calculator, ExternalLink, Image as ImageIcon, Loader2, MessageCircle, RefreshCw, Search, Send, Trash2 } from "lucide-react";
+import { BellOff, BellRing, Calculator, Receipt, ExternalLink, Image as ImageIcon, Loader2, MessageCircle, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, costoPar, useAdmin } from "@/components/admin/AdminData";
 import { ImportPedido, type ResultadoImport } from "@/components/admin/ImportPedido";
 import { Btn, Card, inputCls, Page, Pill, Stat } from "@/components/admin/ui";
 import { ConfirmDialog } from "@/components/ui/Modal";
+import { FacturaModal } from "@/components/admin/FacturaModal";
 import { money, waUrl } from "@/lib/format";
 import { celularVisible } from "@/lib/cliente";
 
@@ -15,7 +16,7 @@ type Pedido = {
   id: string; fecha: string; estado: Estado; pares: number; total: number; ahorro: number; imagen: boolean; notaInterna?: string;
   items: { id: string; nombre: string; talla: string; qty: number; precio: number; imagen: string }[];
   cliente: { nombre: string; celular?: string; ciudad: string; direccion: string; nota: string };
-  mensajes?: Mensaje[]; leidoTienda?: number; notificaciones?: number;
+  mensajes?: Mensaje[]; leidoTienda?: number; notificaciones?: number; catalogo?: string;
 };
 type Mensaje = { de: "tienda" | "cliente"; texto: string; fecha: string };
 const sinLeer = (p: Pedido) => (p.mensajes || []).slice(p.leidoTienda || 0).filter((m) => m.de === "cliente").length;
@@ -27,13 +28,18 @@ const ESTADOS: [Estado, string, string][] = [
 ];
 
 export default function Pedidos() {
-  const { A, productos, toast } = useAdmin();
+  const { A, productos, toast, yo } = useAdmin();
+  const master = !!yo?.master;
+  const cats = yo?.catalogos || [];
+  const catDe = (p: Pedido) => cats.find((c) => c.id === (p.catalogo || "tenis"));
+  const [fcat, setFcat] = useState("");
   const router = useRouter();
   const [lista, setLista] = useState<Pedido[] | null>(null);
   const [q, setQ] = useState("");
   const [filtro, setFiltro] = useState<Estado | "todos">("todos");
   const [borrar, setBorrar] = useState<Pedido | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
+  const [factura, setFactura] = useState<Pedido | null>(null);
 
   const [hace, setHace] = useState(0);
   const ultima = useRef(0);
@@ -79,7 +85,7 @@ export default function Pedidos() {
   const byId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   /** Ganancia estimada: lo que paga el cliente − costo (con mayorista si el pedido llega al mínimo) */
   const ganancia = (p: Pedido) => {
-    if (!A) return 0;
+    if (!A || (p.catalogo && p.catalogo !== "tenis")) return 0; // la ganancia se calcula solo en tenis (costo del proveedor)
     const may = p.pares >= A.minimoMayorista;
     const costo = p.items.reduce((s, i) => {
       const pr = byId.get(i.id);
@@ -89,7 +95,7 @@ export default function Pedidos() {
     return p.total - costo;
   };
 
-  const visibles = (lista || []).filter((p) => (filtro === "todos" || p.estado === filtro) &&
+  const visibles = (lista || []).filter((p) => (filtro === "todos" || p.estado === filtro) && (!fcat || (p.catalogo || "tenis") === fcat) &&
     (!q.trim() || `${p.id} ${p.cliente.nombre} ${p.cliente.celular || ""} ${p.cliente.ciudad} ${p.items.map((i) => i.nombre).join(" ")}`.toLowerCase().includes(q.toLowerCase())));
   const activos = (lista || []).filter((p) => p.estado !== "cancelado");
   const nuevos = (lista || []).filter((p) => p.estado === "nuevo").length;
@@ -113,7 +119,7 @@ export default function Pedidos() {
   };
 
   return (
-    <Page title="Pedidos" sub="Todos los pedidos que tus clientes envían desde el catálogo. Sube el comprobante que te llegó por WhatsApp y calcula tu ganancia al instante."
+    <Page title="Pedidos" sub={master ? "Todos los pedidos que tus clientes envían desde la tienda. Sube el comprobante que te llegó por WhatsApp y calcula tu ganancia al instante." : "Los pedidos de tus catálogos. Respóndele al cliente desde cada pedido."}
       actions={
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1.5 text-xs text-neutral-500" title={`Se actualiza sola cada ${CADA} segundos`}>
@@ -122,18 +128,27 @@ export default function Pedidos() {
           </span>
           <Btn variant="ghost" onClick={() => cargar()}><RefreshCw size={16} />Actualizar</Btn>
         </div>}>
-      <div className="mb-5 grid gap-3 sm:grid-cols-4">
+      <div className={`mb-5 grid gap-3 ${master ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
         <Stat label={porLeer ? `Nuevos · 💬 ${porLeer} sin leer` : "Pedidos nuevos"} value={nuevos} />
         <Stat label="Pedidos activos" value={activos.length} />
         <Stat label="Ventas (activos)" value={money(activos.reduce((s, p) => s + p.total, 0))} />
-        <Stat label="Ganancia estimada" value={money(activos.reduce((s, p) => s + ganancia(p), 0))} tone="green" />
+        {master && <Stat label="Ganancia estimada (tenis)" value={money(activos.reduce((s, p) => s + ganancia(p), 0))} tone="green" />}
       </div>
 
-      <Card title="Importar un pedido de WhatsApp">
+      {master && <Card title="Importar un pedido de WhatsApp">
         <ImportPedido onResult={aCalculadora} />
-      </Card>
+      </Card>}
 
       <Card title="Historial" right={<label className="flex items-center gap-2 rounded-xl border border-neutral-200 px-3"><Search size={15} className="text-neutral-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar #, cliente, producto" className="h-9 w-44 outline-none" /></label>}>
+        {cats.length > 1 && (
+          <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto">
+            {[{ id: "", nombre: "Todos los catálogos", icono: "🛍️" }, ...cats].map((c) => (
+              <button key={c.id || "todos"} onClick={() => setFcat(c.id)} className={`shrink-0 rounded-full border px-3 py-1 text-[13px] font-semibold ${fcat === c.id ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 text-neutral-600"}`}>
+                {c.icono} {c.nombre} {c.id && <small className="opacity-70">{(lista || []).filter((p) => (p.catalogo || "tenis") === c.id).length}</small>}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto">
           {([["todos", "Todos", ""], ...ESTADOS] as [Estado | "todos", string, string][]).map(([v, l]) => (
             <button key={v} onClick={() => setFiltro(v)} className={`relative shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${filtro === v ? "text-white" : "text-neutral-600 hover:bg-neutral-100"}`}>
@@ -159,10 +174,10 @@ export default function Pedidos() {
                       {p.items.slice(0, 3).map((i, k) => <img key={k} src={i.imagen} alt="" className="size-11 rounded-xl border-2 border-white object-cover" />)}
                     </div>
                     <div className="min-w-0"><b className="font-mono">#{p.id}</b>{sinLeer(p) > 0 && <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 align-middle text-[11px] font-bold text-white"><MessageCircle size={11} />{sinLeer(p)}</span>} <span className="text-sm text-neutral-500">· {new Date(p.fecha).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}</span>
-                      <p className="truncate text-sm">{p.cliente.nombre || "Cliente sin nombre"}{p.cliente.ciudad ? ` · ${p.cliente.ciudad}` : ""}</p></div>
-                    <p className="truncate text-sm text-neutral-600">{p.pares} par{p.pares > 1 ? "es" : ""} · {p.items.map((i) => `${i.nombre} T${i.talla}`).join(", ")}</p>
+                      <p className="truncate text-sm">{cats.length > 1 && <span title={catDe(p)?.nombre}>{catDe(p)?.icono || "🛍️"} </span>}{p.cliente.nombre || "Cliente sin nombre"}{p.cliente.ciudad ? ` · ${p.cliente.ciudad}` : ""}</p></div>
+                    <p className="truncate text-sm text-neutral-600">{p.pares} {(p.catalogo || "tenis") === "tenis" ? `par${p.pares > 1 ? "es" : ""}` : `und.`} · {p.items.map((i) => `${i.nombre} T${i.talla}`).join(", ")}</p>
                     <b>{money(p.total)}</b>
-                    <span className={`text-sm font-bold ${g < 0 ? "text-red-600" : "text-emerald-600"}`}>+{money(g)}</span>
+                    {master && (p.catalogo || "tenis") === "tenis" ? <span className={`text-sm font-bold ${g < 0 ? "text-red-600" : "text-emerald-600"}`}>+{money(g)}</span> : <span />}
                     <span className={`justify-self-start rounded-full px-2.5 py-1 text-xs font-bold md:justify-self-end ${est[2]}`}>{est[1]}</span>
                   </button>
                   <AnimatePresence>
@@ -191,8 +206,9 @@ export default function Pedidos() {
                             <textarea rows={2} defaultValue={p.notaInterna || ""} onBlur={(e) => e.target.value !== (p.notaInterna || "") && patch(p.id, { notaInterna: e.target.value })}
                               placeholder="Nota interna (solo tú la ves): guía de envío, pago recibido…" className={inputCls} />
                             <div className="flex flex-wrap gap-2">
-                              <Btn onClick={() => router.push(`/admin/calculadora?pedido=${p.id}`)}><Calculator size={16} />Calcular margen</Btn>
+                              {master && (p.catalogo || "tenis") === "tenis" && <Btn onClick={() => router.push(`/admin/calculadora?pedido=${p.id}`)}><Calculator size={16} />Calcular margen</Btn>}
                               <a href={`/pedido/${p.id}`} target="_blank" className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 px-4 py-2 text-sm font-semibold hover:bg-neutral-50">Comprobante <ExternalLink size={14} /></a>
+                              <Btn variant="green" onClick={() => setFactura(p)}><Receipt size={16} />Generar factura</Btn>
                               <Btn variant="red" onClick={() => setBorrar(p)}><Trash2 size={16} />Eliminar</Btn>
                             </div>
                           </div>
@@ -211,9 +227,10 @@ export default function Pedidos() {
             })}
           </AnimatePresence>
         </div>
-        <p className="mt-3 text-xs text-neutral-500">La ganancia es estimada con tu costo actual{A ? ` (−${A.descuentoMayorista}% si el pedido tiene ${A.minimoMayorista}+ pares)` : ""}, sin envío. Para el cálculo exacto usa “Calcular margen”.</p>
+        {master && <p className="mt-3 text-xs text-neutral-500">La ganancia es estimada con tu costo actual{A ? ` (−${A.descuentoMayorista}% si el pedido tiene ${A.minimoMayorista}+ pares)` : ""}, sin envío. Para el cálculo exacto usa “Calcular margen”.</p>}
       </Card>
 
+      <FacturaModal pedido={factura} onClose={() => setFactura(null)} />
       <ConfirmDialog open={!!borrar} title={`¿Eliminar el pedido #${borrar?.id}?`} text="Se borra del historial junto con su comprobante. No se puede deshacer."
         confirmLabel="Sí, eliminar" danger onConfirm={eliminar} onCancel={() => setBorrar(null)} />
     </Page>

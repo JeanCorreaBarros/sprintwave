@@ -18,14 +18,14 @@ export function countBrands(list: Producto[]) {
   return Object.entries(m).sort((a, b) => b[1] - a[1]);
 }
 
-function Rail({ items }: { items: Producto[] }) {
+export function Rail({ items }: { items: Producto[] }) {
   return (
     <div className="no-scrollbar -mx-4 grid snap-x snap-mandatory auto-cols-[46%] grid-flow-col gap-3 overflow-x-auto px-4 pb-2 md:auto-cols-[23%]">
       {items.map((p, i) => <div key={p.id} className="snap-start"><ProductCard p={p} i={i} /></div>)}
     </div>
   );
 }
-function Head({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+export function Head({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <div className="mb-3 mt-8 flex items-baseline justify-between">
       <h2 className="font-display text-[21px] font-extrabold uppercase tracking-wide">{title}</h2>
@@ -87,9 +87,12 @@ export function HomeView() {
 }
 
 // ---------- TIENDA ----------
-export type ShopFilters = { q: string; brand: string; stock: boolean; promo: boolean; sort: string };
+export type ShopFilters = { q: string; brand: string; cat: string; stock: boolean; promo: boolean; sort: string };
 export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFilters>) => void }) {
-  const { productos, A } = useCatalog();
+  const { productos, A, catalogo, uni } = useCatalog();
+  const tenis = catalogo.tipo === "tenis";
+  const tallasFiltro = tenis ? A.tablaTallas.map(([t]) => t) : catalogo.tallas;
+  const cats = useMemo(() => catalogo.categorias.filter((c) => productos.some((p) => p.categoria === c)), [catalogo.categorias, productos]);
   const miTalla = useCart((s) => s.miTalla);
   const setMiTalla = useCart((s) => s.setMiTalla);
   const [limit, setLimit] = useState(24);
@@ -101,8 +104,9 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
       if (f.stock && !p.disponible) return false;
       if (f.promo && !p.precioAntes) return false;
       if (f.brand && p.marca !== f.brand) return false;
+      if (f.cat && p.categoria !== f.cat) return false;
       if (miTalla && !p.tallas.some((t) => t.talla === miTalla && t.stock > 0)) return false;
-      if (words.length) { const h = norm(`${p.nombre} ${p.marca} ${p.modelo}`); if (!words.every((w) => h.includes(w))) return false; }
+      if (words.length) { const h = norm(`${p.nombre} ${p.marca} ${p.modelo} ${p.categoria || ""}`); if (!words.every((w) => h.includes(w))) return false; }
       return true;
     });
     if (f.sort === "low") l = [...l].sort((a, b) => a.precio - b.precio);
@@ -129,24 +133,30 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
   return (
     <div>
       <div className="bg-bg pb-1.5 md:sticky md:top-[61px] md:z-10">
-        <h2 className="mb-3.5 mt-5 font-display text-[21px] font-extrabold uppercase tracking-wide">Catálogo</h2>
+        <h2 className="mb-3.5 mt-5 font-display text-[21px] font-extrabold uppercase tracking-wide">{tenis ? "Catálogo" : catalogo.nombre}</h2>
         <label className="mb-2.5 flex items-center gap-2 rounded-xl border border-line bg-card px-3 focus-within:border-ink">
           <Search size={19} className="text-muted" />
           <input id="buscar" type="search" value={f.q} onChange={(e) => { setF({ q: e.target.value }); setLimit(24); }}
-            placeholder="Buscar referencia, marca, color…" className="h-11 flex-1 bg-transparent text-[15px] outline-none" />
+            placeholder={tenis ? "Buscar referencia, marca, color…" : "Buscar producto, marca, color…"} className="h-11 flex-1 bg-transparent text-[15px] outline-none" />
         </label>
-        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+        {cats.length > 0 && (
+          <div className="no-scrollbar mb-1 flex gap-1.5 overflow-x-auto pb-1">
+            <Chip id="cat" on={!f.cat} onClick={() => setF({ cat: "" })}>Todo</Chip>
+            {cats.map((c) => <Chip id="cat" key={c} on={f.cat === c} onClick={() => { setF({ cat: c }); setLimit(24); }}>{c}</Chip>)}
+          </div>
+        )}
+        {brands.length > 1 && <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
           <Chip id="brand" on={!f.brand} onClick={() => setF({ brand: "" })}>Todas</Chip>
           {brands.map(([b]) => <Chip id="brand" key={b} on={f.brand === b} onClick={() => { setF({ brand: b }); setLimit(24); }}>{b}</Chip>)}
-        </div>
-        <div className="mt-1.5 flex items-center gap-2.5">
+        </div>}
+        {tallasFiltro.length > 0 && <div className="mt-1.5 flex items-center gap-2.5">
           <span className="flex-none text-[11px] font-bold uppercase tracking-widest">Mi talla</span>
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
-            {A.tablaTallas.map(([t]) => (
+            {tallasFiltro.map((t) => (
               <Chip id="size" key={t} on={miTalla === t} onClick={() => { setMiTalla(miTalla === t ? null : t); setLimit(24); }}>{t}</Chip>
             ))}
           </div>
-        </div>
+        </div>}
         <div className="mt-2.5 flex flex-wrap items-center gap-3.5">
           <Toggle on={f.stock} label="Solo disponibles" onClick={() => setF({ stock: !f.stock })} />
           <Toggle on={f.promo} label="Promo" onClick={() => setF({ promo: !f.promo })} />
@@ -156,7 +166,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
           </select>
         </div>
         <motion.p key={list.length} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="mb-1 mt-2.5 text-[12.5px] text-muted">
-          {list.length} referencia{list.length === 1 ? "" : "s"}{miTalla ? ` en talla ${miTalla}` : ""}
+          {tenis ? `${list.length} referencia${list.length === 1 ? "" : "s"}` : uni(list.length)}{miTalla ? ` en talla ${miTalla}` : ""}
         </motion.p>
       </div>
       {list.length ? (
@@ -167,7 +177,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
         </motion.div>
       ) : (
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-14 text-center text-muted">
-          No hay referencias con esos filtros.<br />Prueba con otra talla o marca.
+          No hay productos con esos filtros.<br />Prueba con otra talla, categoría o marca.
         </motion.p>
       )}
       {list.length > limit && (

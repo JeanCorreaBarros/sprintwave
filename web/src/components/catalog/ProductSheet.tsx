@@ -26,7 +26,7 @@ export function ProductSheet({ p, onClose }: { p: Producto | null; onClose: () =
 }
 
 function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
-  const { A, CM, flyToCart, toast, productLink } = useCatalog();
+  const { A, CM, flyToCart, toast, productLink, catalogo } = useCatalog();
   const miTalla = useCart((s) => s.miTalla);
   const [size, setSize] = useState<string | null>(() => p.tallas.find((t) => t.talla === miTalla && t.stock > 0)?.talla ?? null);
   const [slide, setSlide] = useState(0);
@@ -45,7 +45,7 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
 
   const needSize = () => {
     if (size) return false;
-    toast("Elige tu talla primero 👟");
+    toast(`Elige tu talla primero ${catalogo.tipo === "tenis" ? "👟" : catalogo.icono}`);
     shake.start({ x: [0, -10, 10, -8, 8, -4, 0], transition: { duration: 0.45 } });
     return true;
   };
@@ -58,7 +58,7 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
   };
   const buy = () => {
     if (needSize()) return;
-    const msg = `¡Hola! 👋 Quiero comprar:\n\n👟 *${p.nombre}* (${p.marca})\n📏 Talla: *${size}*${CM[size!] ? ` (${cmTxt(CM[size!])})` : ""}\n💰 Precio: *${money(price)}*\n\n${productLink(p.id)}\n\n¿Está disponible?`;
+    const msg = `¡Hola! 👋 Quiero comprar:\n\n${catalogo.tipo === "tenis" ? "👟" : catalogo.icono} *${p.nombre}*${p.marca ? ` (${p.marca})` : ""}\n📏 Talla: *${size}*${CM[size!] ? ` (${cmTxt(CM[size!])})` : ""}\n💰 Precio: *${money(price)}*\n\n${productLink(p.id)}\n\n¿Está disponible?`;
     window.open(waUrl(A.whatsapp, msg), "_blank");
   };
 
@@ -147,9 +147,9 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
                 );
               })}
             </motion.div>
-            <p className="mt-2.5 text-xs text-muted">
+            {catalogo.tipo === "tenis" && <p className="mt-2.5 text-xs text-muted">
               {miTalla ? <>Tu talla guardada: <b>{miTalla}</b> ({cmTxt(CM[miTalla])}). </> : null}Debajo de cada talla ves el largo de plantilla.
-            </p>
+            </p>}
 
             <div className="my-5 grid gap-2.5">
               <motion.button whileTap={{ scale: 0.97 }} disabled={!avail.length} onClick={buy}

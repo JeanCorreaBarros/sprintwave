@@ -7,7 +7,8 @@ import { useCart } from "@/lib/cart";
 import { useCatalog } from "./context";
 
 export function ProductCard({ p, i = 0 }: { p: Producto; i?: number }) {
-  const { openProduct, openQuick } = useCatalog();
+  const { openProduct, openQuick, catalogo } = useCatalog();
+  const moda = catalogo.tipo !== "tenis";
   const miTalla = useCart((s) => s.miTalla);
   const off = pct(p);
   return (
@@ -41,8 +42,14 @@ export function ProductCard({ p, i = 0 }: { p: Producto; i?: number }) {
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-2.5 pb-3">
-        <span className="text-[10.5px] font-semibold uppercase tracking-widest text-muted">{p.marca}</span>
-        <span className="text-[13.5px] font-semibold uppercase leading-tight tracking-wide">{p.nombre}</span>
+        {moda ? <>
+          {p.categoria && <span className="text-[10px] font-semibold uppercase tracking-[.18em] text-muted">{p.categoria}</span>}
+          <span className="text-[14px] font-semibold leading-tight">{p.nombre}</span>
+          {p.marca && <span className="w-fit rounded-full border border-line px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider">{p.marca}</span>}
+        </> : <>
+          <span className="text-[10.5px] font-semibold uppercase tracking-widest text-muted">{p.marca}</span>
+          <span className="text-[13.5px] font-semibold uppercase leading-tight tracking-wide">{p.nombre}</span>
+        </>}
         <span className={`text-[14.5px] font-bold ${p.precioAntes ? "text-sale" : ""}`}>
           {money(p.precio)}
           {p.precioAntes && <s className="ml-1.5 text-xs font-medium text-muted">{money(p.precioAntes)}</s>}

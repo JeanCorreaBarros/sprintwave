@@ -32,7 +32,7 @@ export function useBagLines() {
 }
 
 export function BagView() {
-  const { A, CM, productos, go, openProduct, toast } = useCatalog();
+  const { A, CM, productos, go, openProduct, toast, catalogo, uni } = useCatalog();
   const lines = useBagLines();
   const { setQty, clear, cliente, setCliente, miTalla } = useCart();
   const [confirm, setConfirm] = useState(false);
@@ -72,7 +72,7 @@ export function BagView() {
     try {
       // 1) El servidor crea el pedido y recalcula precios/stock
       const r = await fetch("/api/pedidos", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: lines.filter((l) => l.ok).map((l) => ({ id: l.p.id, talla: l.talla, qty: l.qty })), cliente }) });
+        body: JSON.stringify({ catalogo: catalogo.id, items: lines.filter((l) => l.ok).map((l) => ({ id: l.p.id, talla: l.talla, qty: l.qty })), cliente }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "No se pudo crear el pedido");
       const ped = j.pedido;
@@ -80,7 +80,7 @@ export function BagView() {
       if (pushPermiso() === "granted") activarNotificaciones(ped.id, j.clave, false).catch(() => {});
       // 2) Comprobante con fotos (imagen JPG)
       const cv = document.createElement("canvas");
-      await drawRecibo(cv, ped, A, CM);
+      await drawRecibo(cv, ped, A, CM, uni);
       const blob: Blob | null = await new Promise((res) => cv.toBlob(res, "image/jpeg", 0.9));
       let img: string | null = null;
       if (blob) {
@@ -96,12 +96,12 @@ export function BagView() {
 🧾 *Pedido #${ped.id}*
 ${lista}
 
-👟 ${ped.pares} par${ped.pares > 1 ? "es" : ""} · *Total ${money(ped.total)}*
+${catalogo.tipo === "tenis" ? "👟" : catalogo.icono} ${uni(ped.pares)} · *Total ${money(ped.total)}*
 
 Comprobante: ${url}
 
 ¿Me confirmas disponibilidad y forma de pago? 🙌`;
-      setOrderSt({ fase: "listo", clave: j.clave, id: ped.id, total: ped.total, pares: ped.pares, img, url, waLink: waUrl(A.whatsapp, msg) });
+      setOrderSt({ fase: "listo", clave: j.clave, id: ped.id, total: ped.total, pares: ped.pares, unidades: uni(ped.pares), img, url, waLink: waUrl(A.whatsapp, msg) });
     } catch (e) {
       setOrderSt(null);
       toast((e as Error).message);
@@ -118,7 +118,7 @@ Comprobante: ${url}
     <div className="mx-auto max-w-2xl">
       <div className="flex items-baseline justify-between">
         <h2 className="mb-3.5 mt-5 font-display text-[21px] font-extrabold uppercase tracking-wide">Tu pedido</h2>
-        {n > 0 && <span className="font-semibold text-muted">{n} par{n > 1 ? "es" : ""}</span>}
+        {n > 0 && <span className="font-semibold text-muted">{uni(n)}</span>}
       </div>
 
       {!lines.length ? (
@@ -164,7 +164,7 @@ Comprobante: ${url}
 
           <motion.div layout className="mt-3 grid gap-2.5 rounded-2xl border border-line bg-card p-4">
             <div className="flex justify-between text-[13px] text-muted">
-              <span>{n} par{n > 1 ? "es" : ""}</span>
+              <span>{uni(n)}</span>
               <AnimatePresence>{before > total && <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}>Ahorras <b className="text-sale"><Ticker value={before - total} /></b></motion.span>}</AnimatePresence>
             </div>
             <div className="flex items-center justify-between text-[17px]"><span>Total</span><Ticker value={total} className="text-2xl font-extrabold" /></div>
@@ -234,7 +234,7 @@ Comprobante: ${url}
       )}
 
       <OrderSuccess state={orderSt} onSend={sendOrder} onClose={() => setOrderSt(null)} />
-      <ConfirmDialog open={confirm} danger title="¿Vaciar el pedido?" text={`Se quitarán los ${n} pares de tu pedido.`} confirmLabel="Sí, vaciar"
+      <ConfirmDialog open={confirm} danger title="¿Vaciar el pedido?" text={`Se quitarán ${uni(n)} de tu pedido.`} confirmLabel="Sí, vaciar"
         onCancel={() => setConfirm(false)} onConfirm={() => { clear(); setConfirm(false); toast("Pedido vaciado"); }} />
     </div>
   );

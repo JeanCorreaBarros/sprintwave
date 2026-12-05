@@ -56,7 +56,7 @@ export function QuickAdd({ p, onClose }: { p: Producto | null; onClose: () => vo
 
 /** Panel que aparece cuando el tenis "aterriza" en la bolsa */
 export function AddedDrawer({ item, onClose }: { item: { id: string; talla: string; k: number } | null; onClose: () => void }) {
-  const { byId, productos, go, openQuick, CM } = useCatalog();
+  const { byId, productos, go, openQuick, CM, uni } = useCatalog();
   const lines = useBagLines();
   const [hover, setHover] = useState(false);
   const p = item ? byId[item.id] : null;
@@ -102,7 +102,7 @@ export function AddedDrawer({ item, onClose }: { item: { id: string; talla: stri
               <b>{money(t?.precio ?? p.precio)}</b>
             </div>
             <div className="mt-3 flex items-center justify-between rounded-xl bg-bg px-3 py-2 text-sm">
-              <span>{n} par{n > 1 ? "es" : ""} en tu pedido</span><Ticker value={total} className="font-extrabold" />
+              <span>{uni(n)} en tu pedido</span><Ticker value={total} className="font-extrabold" />
             </div>
             {sugg.length > 0 && (
               <div className="mt-3">
@@ -133,7 +133,7 @@ export function AddedDrawer({ item, onClose }: { item: { id: string; talla: stri
 
 /** Barra flotante con el resumen del pedido */
 export function BagBar({ hidden }: { hidden: boolean }) {
-  const { go } = useCatalog();
+  const { go, uni } = useCatalog();
   const lines = useBagLines();
   const bump = useCart((s) => s.bump);
   const n = lines.reduce((a, l) => a + l.qty, 0);
@@ -156,7 +156,7 @@ export function BagBar({ hidden }: { hidden: boolean }) {
             </AnimatePresence>
           </span>
           <span className="flex flex-1 flex-col text-left leading-tight">
-            <b className="text-[13.5px]">{n} par{n > 1 ? "es" : ""} en tu pedido</b>
+            <b className="text-[13.5px]">{uni(n)} en tu pedido</b>
             <Ticker value={total} className="text-[12.5px] opacity-80" />
           </span>
           <span className="whitespace-nowrap rounded-[10px] bg-white px-3 py-2 text-[13px] font-bold text-ink">Ver pedido →</span>

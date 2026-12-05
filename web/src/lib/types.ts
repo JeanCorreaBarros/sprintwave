@@ -14,6 +14,8 @@ export type Producto = {
   tallas: Talla[];
   disponible: boolean;
   imagenes: string[]; // rutas públicas: /media/img/xxx.webp
+  /** solo en catálogos manuales (ropa, gorras…) */
+  categoria?: string;
 };
 
 /** Solo servidor / panel: incluye el link del proveedor */
@@ -61,4 +63,42 @@ export type EstadoEscaneo = {
   total: number;
   resultado: ResumenEscaneo | null;
   error: string | null;
+};
+
+// ---------- Catálogos (Tenis + los que crees: ropa, gorras…) ----------
+export type EstiloCatalogo = "moda" | "urbano" | "minimal";
+export type Catalogo = {
+  id: string;              // "tenis", "ropa", "gorras"… (va en el link: /c/ropa)
+  nombre: string;          // "Ropa"
+  tipo: "tenis" | "manual"; // tenis = el que se escanea; manual = productos que suben a mano
+  activo: boolean;         // apagado = no se ve en la tienda
+  orden: number;
+  icono: string;           // emoji
+  whatsapp: string;        // vacío = el WhatsApp general de la tienda
+  whatsappVisible: string;
+  titulo: string;          // título grande de la portada del catálogo
+  eslogan: string;
+  categorias: string[];    // Sacos, Camisas, Gorras…
+  tallas: string[];        // tallas que se ofrecen: S, M, L, XL / Única
+  estilo: EstiloCatalogo;
+  color: string;           // color principal de ese catálogo (vacío = el de la tienda)
+  logo?: string;           // logo propio del catálogo (facturas). Vacío = el de la tienda
+};
+/** Lo que el navegador del cliente sabe de cada catálogo */
+export type CatalogoPublico = Pick<Catalogo, "id" | "nombre" | "tipo" | "icono" | "titulo" | "eslogan" | "categorias" | "tallas" | "estilo" | "color">;
+
+export type ProductoManual = {
+  id: string;
+  nombre: string;
+  marca: string;
+  categoria: string;
+  descripcion: string;
+  precio: number;
+  precioAntes: number | null;
+  tallas: { talla: string; stock: number }[];
+  imagenes: string[];      // /media/cat/<catalogo>/xxx.webp
+  activo: boolean;
+  creado: string;
+  actualizado: string;
+  autor: string;
 };

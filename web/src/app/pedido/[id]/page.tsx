@@ -6,6 +6,9 @@ import { cmTxt, money } from "@/lib/format";
 import { getPedido } from "@/lib/pedidos";
 import { celularVisible } from "@/lib/cliente";
 import { getAjustes } from "@/lib/store";
+import { getCatalogo } from "@/lib/catalogos";
+
+const uni = (p: { pares: number; catalogo?: string }) => (!p.catalogo || p.catalogo === "tenis" ? `${p.pares} par${p.pares > 1 ? "es" : ""}` : `${p.pares} artículo${p.pares > 1 ? "s" : ""}`);
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +17,7 @@ export async function generateMetadata(props: PageProps<"/pedido/[id]">): Promis
   const p = await getPedido(id);
   if (!p) return { title: "Pedido no encontrado" };
   const a = await getAjustes();
-  const desc = `${p.pares} par${p.pares > 1 ? "es" : ""} · Total ${money(p.total)} · ${p.items.map((i) => `${i.nombre} T${i.talla}`).join(", ")}`;
+  const desc = `${uni(p)} · Total ${money(p.total)} · ${p.items.map((i) => `${i.nombre} T${i.talla}`).join(", ")}`;
   return {
     title: `Pedido ${p.id}`,
     description: desc,
@@ -25,9 +28,12 @@ export async function generateMetadata(props: PageProps<"/pedido/[id]">): Promis
 
 export default async function PedidoPage(props: PageProps<"/pedido/[id]">) {
   const { id } = await props.params;
-  const [p, a] = await Promise.all([getPedido(id), getAjustes()]);
+  const [p, general] = await Promise.all([getPedido(id), getAjustes()]);
   if (!p) notFound();
-  const CM = Object.fromEntries(a.tablaTallas);
+  // El WhatsApp del catálogo donde se hizo el pedido
+  const cat = p.catalogo ? await getCatalogo(p.catalogo) : null;
+  const a = cat?.whatsapp ? { ...general, whatsapp: cat.whatsapp, whatsappVisible: cat.whatsappVisible || cat.whatsapp } : general;
+  const CM: Record<string, number> = !p.catalogo || p.catalogo === "tenis" ? Object.fromEntries(a.tablaTallas) : {};
   const f = new Date(p.fecha);
   const c = p.cliente;
   return (
@@ -80,7 +86,7 @@ export default async function PedidoPage(props: PageProps<"/pedido/[id]">) {
         </ul>
 
         <section className="m-7 mt-2 rounded-2xl bg-ink p-6 text-white">
-          <div className="flex justify-between text-sm text-white/70"><span>{p.pares} par{p.pares > 1 ? "es" : ""}</span>{p.ahorro > 0 && <span className="text-amber-300">Ahorras {money(p.ahorro)}</span>}</div>
+          <div className="flex justify-between text-sm text-white/70"><span>{uni(p)}</span>{p.ahorro > 0 && <span className="text-amber-300">Ahorras {money(p.ahorro)}</span>}</div>
           <div className="mt-2 flex items-end justify-between"><span className="font-semibold">TOTAL</span><span className="font-display text-4xl font-black">{money(p.total)}</span></div>
         </section>
         <p className="px-7 pb-7 text-center text-xs text-neutral-500">Precios sujetos a confirmación de disponibilidad. ¡Gracias por tu compra!</p>

@@ -17,7 +17,7 @@ function ellipsis(ctx: CanvasRenderingContext2D, t: string, max: number) {
 }
 
 /** Comprobante de pedido profesional (JPG) con fotos de los productos */
-export async function drawRecibo(cv: HTMLCanvasElement, d: ReciboData, A: AjustesPublicos, CM: Record<string, number>) {
+export async function drawRecibo(cv: HTMLCanvasElement, d: ReciboData, A: AjustesPublicos, CM: Record<string, number>, uni = (n: number) => `${n} par${n > 1 ? "es" : ""}`) {
   const W = 1080, M = 64, ROW = 190;
   const hasClient = Object.values(d.cliente).some((x) => x?.trim());
   const H = 430 + (hasClient ? 200 : 0) + d.items.length * ROW + 420;
@@ -112,7 +112,7 @@ export async function drawRecibo(cv: HTMLCanvasElement, d: ReciboData, A: Ajuste
   y += 10;
   ctx.fillStyle = INK; rr(ctx, M, y, W - 2 * M, d.ahorro > 0 ? 250 : 200, 32); ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.font = `600 28px ${T}`;
-  ctx.fillText(`${d.pares} par${d.pares > 1 ? "es" : ""}`, M + 36, y + 62);
+  ctx.fillText(uni(d.pares), M + 36, y + 62);
   if (d.ahorro > 0) {
     ctx.fillStyle = "#ffd84d"; ctx.textAlign = "right"; ctx.fillText(`Ahorras ${money(d.ahorro)}`, W - M - 36, y + 62); ctx.textAlign = "left";
   }

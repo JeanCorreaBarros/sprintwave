@@ -2,8 +2,8 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Grid2x2, Home, Ruler, Search, ShoppingBag } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useCart } from "@/lib/cart";
-import type { AjustesPublicos, Producto } from "@/lib/types";
+import { useCart, usarBolsaDe } from "@/lib/cart";
+import type { AjustesPublicos, CatalogoPublico, Producto } from "@/lib/types";
 import { BagButton } from "./BagButton";
 import { BagView } from "./BagView";
 import { CatalogCtx, type Ctx, type View } from "./context";
@@ -13,38 +13,45 @@ import { ProductSheet } from "./ProductSheet";
 import { useLatido } from "./useLatido";
 import { AvisoMensajes } from "./AvisoMensajes";
 import { HomeView, ShopView, SizesView, type ShopFilters } from "./views";
+import { HomeModa } from "./HomeModa";
+import { SelectorCatalogos } from "./SelectorCatalogos";
 
 const HASH: Record<View, string> = { home: "", shop: "#tienda", sizes: "#tallas", bag: "#pedido" };
 const fromHash = (h: string): View => (Object.entries(HASH).find(([, v]) => v && v === h)?.[0] as View) || "home";
 
-export function CatalogApp({ productos, ajustes: A, initialProductId }: { productos: Producto[]; ajustes: AjustesPublicos; initialProductId?: string }) {
+export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initialProductId }:
+  { productos: Producto[]; ajustes: AjustesPublicos; catalogo: CatalogoPublico; catalogos: CatalogoPublico[]; initialProductId?: string }) {
+  const tenis = catalogo.tipo === "tenis";
+  const base = tenis ? "" : `/c/${catalogo.id}`;
+  const raiz = base || "/";
+  const uni = useCallback((n: number) => (tenis ? `${n} par${n === 1 ? "" : "es"}` : `${n} artículo${n === 1 ? "" : "s"}`), [tenis]);
   const byId = useMemo(() => Object.fromEntries(productos.map((p) => [p.id, p])), [productos]);
-  const CM = useMemo(() => Object.fromEntries(A.tablaTallas), [A.tablaTallas]);
+  const CM = useMemo(() => (tenis ? Object.fromEntries(A.tablaTallas) : {}) as Record<string, number>, [A.tablaTallas, tenis]);
   const [view, setView] = useState<View>("home");
   const [pid, setPid] = useState<string | null>(initialProductId && byId[initialProductId] ? initialProductId : null);
   const [quick, setQuick] = useState<string | null>(null);
   const [added, setAdded] = useState<{ id: string; talla: string; k: number } | null>(null);
   const [toasts, setToasts] = useState<{ k: number; msg: string }[]>([]);
-  const [f, setFState] = useState<ShopFilters>({ q: "", brand: "", stock: true, promo: false, sort: "new" });
+  const [f, setFState] = useState<ShopFilters>({ q: "", brand: "", cat: "", stock: true, promo: false, sort: "new" });
   const fly = useRef<FlyHandle>(null);
   const add = useCart((s) => s.add);
   const doBump = useCart((s) => s.doBump);
 
   // Carrito guardado en el teléfono: se carga después de hidratar
-  useEffect(() => { useCart.persist.rehydrate(); }, []);
+  useEffect(() => { usarBolsaDe(catalogo.id); }, [catalogo.id]);
   useLatido(view, pid ? byId[pid]?.nombre || pid : null);
   // Vista inicial desde el hash y navegación atrás/adelante
   useEffect(() => {
     setView(fromHash(location.hash));
     if (initialProductId) history.replaceState({ p: initialProductId, root: true }, "", location.href);
     const onPop = () => {
-      const m = location.pathname.match(/^\/p\/([^/]+)/);
+      const m = location.pathname.slice(base.length).match(/^\/p\/([^/]+)/);
       setPid(m ? decodeURIComponent(m[1]) : null);
       setView(fromHash(location.hash));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [initialProductId]);
+  }, [initialProductId, base]);
   useEffect(() => { document.body.style.overflow = pid ? "hidden" : ""; }, [pid]);
 
   const toast = useCallback((msg: string) => {
@@ -54,22 +61,22 @@ export function CatalogApp({ productos, ajustes: A, initialProductId }: { produc
   }, []);
 
   const go = useCallback<Ctx["go"]>((v, opts) => {
-    if (opts?.brand !== undefined || opts?.promo) setFState((s) => ({ ...s, brand: opts.brand ?? s.brand, promo: opts.promo ?? s.promo }));
+    if (opts?.brand !== undefined || opts?.promo || opts?.cat !== undefined) setFState((s) => ({ ...s, brand: opts.brand ?? s.brand, promo: opts.promo ?? s.promo, cat: opts.cat ?? s.cat }));
     setPid(null);
     setView(v);
-    history.pushState(null, "", "/" + HASH[v]);
+    history.pushState(null, "", raiz + HASH[v]);
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  }, []);
+  }, [raiz]);
 
   const openProduct = useCallback((id: string) => {
     setQuick(null);
     setPid(id);
-    history.pushState({ p: id }, "", `/p/${encodeURIComponent(id)}`);
-  }, []);
+    history.pushState({ p: id }, "", `${base}/p/${encodeURIComponent(id)}`);
+  }, [base]);
   const closeProduct = useCallback(() => {
     if (history.state?.p && !history.state?.root) history.back();
-    else { setPid(null); history.replaceState(null, "", "/" + HASH[view]); }
-  }, [view]);
+    else { setPid(null); history.replaceState(null, "", raiz + HASH[view]); }
+  }, [view, raiz]);
 
   const flyToCart = useCallback<Ctx["flyToCart"]>((from, id, talla, origen) => {
     const p = byId[id]; if (!p) return;
@@ -79,11 +86,12 @@ export function CatalogApp({ productos, ajustes: A, initialProductId }: { produc
     if (fly.current) fly.current.fly(src, rect, land); else land();
   }, [byId, add, doBump]);
 
-  const productLink = useCallback((id: string) => `${typeof location === "undefined" ? "" : location.origin}/p/${encodeURIComponent(id)}`, []);
+  const productLink = useCallback((id: string) => `${typeof location === "undefined" ? "" : location.origin}${base}/p/${encodeURIComponent(id)}`, [base]);
 
-  const ctx: Ctx = { productos, byId, A, CM, view, go, openProduct, openQuick: setQuick, flyToCart, toast, productLink };
+  const ctx: Ctx = { productos, byId, A, CM, view, go, openProduct, openQuick: setQuick, flyToCart, toast, productLink, catalogo, catalogos, base, uni };
   const style = { "--ink": A.colorPrincipal || "#111", "--bg": A.colorFondo || "#f3f0ea" } as CSSProperties;
-  const tabs: [View, string, typeof Home][] = [["home", "Inicio", Home], ["shop", "Tienda", Grid2x2], ["sizes", "Tallas", Ruler], ["bag", "Pedido", ShoppingBag]];
+  const tabs = ([["home", "Inicio", Home], ["shop", "Tienda", Grid2x2], ["sizes", "Tallas", Ruler], ["bag", "Pedido", ShoppingBag]] as [View, string, typeof Home][])
+    .filter(([v]) => tenis || v !== "sizes"); // la guía de tallas en cm es solo para tenis
 
   return (
     <CatalogCtx.Provider value={ctx}>
@@ -100,13 +108,14 @@ export function CatalogApp({ productos, ajustes: A, initialProductId }: { produc
             <BagButton />
           </div>
         </header>
+        <SelectorCatalogos />
 
         <main className="mx-auto max-w-[1180px] px-4 pb-[calc(110px+env(safe-area-inset-bottom))]">
           <AnimatePresence mode="wait">
             <motion.div key={view} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
-              {view === "home" && <HomeView />}
+              {view === "home" && (tenis ? <HomeView /> : <HomeModa />)}
               {view === "shop" && <ShopView f={f} setF={(p) => setFState((s) => ({ ...s, ...p }))} />}
-              {view === "sizes" && <SizesView />}
+              {view === "sizes" && tenis && <SizesView />}
               {view === "bag" && <BagView />}
             </motion.div>
           </AnimatePresence>

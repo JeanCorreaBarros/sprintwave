@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext } from "react";
-import type { AjustesPublicos, Producto } from "@/lib/types";
+import type { AjustesPublicos, CatalogoPublico, Producto } from "@/lib/types";
 
 export type View = "home" | "shop" | "sizes" | "bag";
 
@@ -10,13 +10,20 @@ export type Ctx = {
   A: AjustesPublicos;
   CM: Record<string, number>;
   view: View;
-  go: (v: View, opts?: { brand?: string; promo?: boolean }) => void;
+  go: (v: View, opts?: { brand?: string; promo?: boolean; cat?: string }) => void;
   openProduct: (id: string) => void;
   openQuick: (id: string) => void;
   /** Hace volar la foto desde `from` hasta la bolsa y luego agrega el producto */
   flyToCart: (from: HTMLElement | null, id: string, talla: string, origen?: HTMLElement | null) => void;
   toast: (msg: string) => void;
   productLink: (id: string) => string;
+  /** catálogo que se está viendo (tenis, ropa…) y los demás activos */
+  catalogo: CatalogoPublico;
+  catalogos: CatalogoPublico[];
+  /** "" para tenis, "/c/ropa" para los demás */
+  base: string;
+  /** "1 par" / "3 pares" en tenis, "1 artículo" / "3 artículos" en los demás */
+  uni: (n: number) => string;
 };
 
 export const CatalogCtx = createContext<Ctx | null>(null);

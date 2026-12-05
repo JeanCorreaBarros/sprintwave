@@ -20,6 +20,16 @@ type CartState = {
   doBump: () => void;
 };
 
+function clienteGuardado(): Partial<Cliente> {
+  try { return JSON.parse(localStorage.getItem("mi-cliente") || "{}"); } catch { return {}; }
+}
+/** Cada catálogo guarda su bolsa aparte: tenis usa "catalogo-v2" (como siempre), los demás "bolsa-<id>" */
+export function usarBolsaDe(catalogo: string) {
+  useCart.persist.setOptions({ name: catalogo === "tenis" ? "catalogo-v2" : `bolsa-${catalogo}` });
+  useCart.setState({ items: [], miTalla: null });
+  return useCart.persist.rehydrate();
+}
+
 export const useCart = create<CartState>()(
   persist(
     (set) => ({
@@ -35,13 +45,18 @@ export const useCart = create<CartState>()(
       setQty: (i, qty) => set((s) => ({ items: qty <= 0 ? s.items.filter((_, k) => k !== i) : s.items.map((x, k) => (k === i ? { ...x, qty } : x)) })),
       remove: (i) => set((s) => ({ items: s.items.filter((_, k) => k !== i) })),
       clear: () => set({ items: [] }),
-      setCliente: (c) => set((s) => ({ cliente: { ...s.cliente, ...c } })),
+      setCliente: (c) => set((s) => {
+        const cliente = { ...s.cliente, ...c };
+        try { localStorage.setItem("mi-cliente", JSON.stringify(cliente)); } catch {}
+        return { cliente };
+      }),
       setMiTalla: (t) => set({ miTalla: t }),
       doBump: () => set((s) => ({ bump: s.bump + 1 })),
     }),
     { name: "catalogo-v2", skipHydration: true,
       // datos guardados de versiones anteriores (sin celular) se completan con los campos nuevos
-      merge: (p, cur) => ({ ...cur, ...(p as object), cliente: { ...CLIENTE_VACIO, ...((p as { cliente?: object })?.cliente || {}) } }),
+      // los datos del cliente se comparten entre catálogos (cada catálogo tiene su propia bolsa)
+      merge: (p, cur) => ({ ...cur, ...(p as object), cliente: { ...CLIENTE_VACIO, ...((p as { cliente?: object })?.cliente || {}), ...clienteGuardado() } }),
       partialize: (s) => ({ items: s.items, cliente: s.cliente, miTalla: s.miTalla }) },
   ),
 );

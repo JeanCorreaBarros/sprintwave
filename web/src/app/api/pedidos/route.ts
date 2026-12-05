@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     const pedido = await crearPedido(body);
     contarPedido().catch(() => {});
     avisarAdmin("pedidos", `🛍️ Nuevo pedido #${pedido.id} · ${money(pedido.total)}`,
-      `${pedido.cliente.nombre || "Cliente"}${pedido.cliente.ciudad ? " (" + pedido.cliente.ciudad + ")" : ""} · ${pedido.pares} par${pedido.pares > 1 ? "es" : ""}`, "/admin/pedidos");
+      `${pedido.cliente.nombre || "Cliente"}${pedido.cliente.ciudad ? " (" + pedido.cliente.ciudad + ")" : ""} · ${pedido.pares} ${pedido.catalogo && pedido.catalogo !== "tenis" ? `artículo${pedido.pares > 1 ? "s" : ""} · ${pedido.catalogo}` : `par${pedido.pares > 1 ? "es" : ""}`}`, "/admin/pedidos");
     return Response.json({ pedido, token: uploadToken(pedido.id), clave: clienteToken(pedido.id) });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });

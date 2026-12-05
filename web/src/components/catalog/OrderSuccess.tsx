@@ -8,7 +8,7 @@ import { WhatsAppIcon } from "../ui/WhatsAppIcon";
 
 export type OrderState =
   | { fase: "creando" }
-  | { fase: "listo"; clave: string; id: string; total: number; pares: number; img: string | null; waLink: string; url: string }
+  | { fase: "listo"; clave: string; id: string; total: number; pares: number; unidades: string; img: string | null; waLink: string; url: string }
   | null;
 
 /** Pantalla de pedido creado: comprobante + botón para enviarlo por WhatsApp */
@@ -40,7 +40,7 @@ export function OrderSuccess({ state, onSend, onClose }: { state: OrderState; on
                     </motion.svg>
                   </motion.div>
                   <h3 className="mt-3 font-display text-xl font-extrabold uppercase">¡Pedido listo!</h3>
-                  <p className="text-sm text-white/70">Pedido <b className="text-white">#{state.id}</b> · {state.pares} par{state.pares > 1 ? "es" : ""} · {money(state.total)}</p>
+                  <p className="text-sm text-white/70">Pedido <b className="text-white">#{state.id}</b> · {state.unidades} · {money(state.total)}</p>
                 </div>
                 <div className="flex-1 overflow-y-auto bg-soft p-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

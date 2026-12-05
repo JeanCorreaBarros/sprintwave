@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Copy, Download, Loader2, Search, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { Copy, Dices, Download, Loader2, Scissors, Search, Sparkles, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, useAdmin } from "@/components/admin/AdminData";
@@ -9,7 +9,13 @@ import { ESTILOS } from "@/lib/estilos";
 import { money } from "@/lib/format";
 import { aplicarPrecios } from "@/lib/pricing";
 import { downloadCanvas, drawPromo, type Formato } from "@/lib/promoCanvas";
-import type { ProductoPrivado } from "@/lib/types";
+import type { Catalogo, Producto, ProductoManual } from "@/lib/types";
+import { DISENOS, drawDiseno, PALETAS, type Diseno } from "@/lib/disenosPromo";
+
+/** Producto de un catálogo manual → mismo formato que el catálogo público */
+const aPublico = (p: ProductoManual): Producto => ({ id: p.id, nombre: p.nombre, marca: p.marca, modelo: p.categoria, categoria: p.categoria, descripcion: p.descripcion, precio: p.precio, precioAntes: p.precioAntes,
+  imagenes: p.imagenes, disponible: p.activo, tallas: (p.tallas.length ? p.tallas : [{ talla: "Única", stock: 1 }]).map((t) => ({ ...t, precio: p.precio, precioAntes: p.precioAntes })) });
+const recortes = new Map<string, string>(); // foto → PNG sin fondo (se guarda mientras la página esté abierta)
 
 type AiItem = { name: string; url: string; estilo?: string; formato?: string; fecha?: string };
 const TITULARES = ["", "Nuevo ingreso", "Últimas unidades", "Promo de la semana", "Más vendido", "Edición limitada"];
@@ -17,7 +23,16 @@ const TITULARES = ["", "Nuevo ingreso", "Últimas unidades", "Promo de la semana
 export default function Promos() {
   const { A, productos, toast } = useAdmin();
   const [q, setQ] = useState("");
-  const [sel, setSel] = useState<ProductoPrivado | null>(null);
+  const [sel, setSel] = useState<Producto | null>(null);
+  const [catalogos, setCatalogos] = useState<Catalogo[]>([]);
+  const [catSel, setCatSel] = useState("tenis");
+  const [otros, setOtros] = useState<Producto[]>([]);
+  const [modo, setModo] = useState<"diseno" | "clasico">("diseno");
+  const [diseno, setDiseno] = useState<Diseno>("rasgado");
+  const [paleta, setPaleta] = useState("verde");
+  const [semilla, setSemilla] = useState(7);
+  const [recorte, setRecorte] = useState<string | null>(null);
+  const [recortando, setRecortando] = useState<string | null>(null);
   const [foto, setFoto] = useState(0);
   const [estilo, setEstilo] = useState("estudio");
   const [extra, setExtra] = useState("");
@@ -33,21 +48,51 @@ export default function Promos() {
   const [red, setRed] = useState<"instagram" | "whatsapp">("instagram");
   const cv = useRef<HTMLCanvasElement>(null);
 
+  useEffect(() => { api<{ catalogos: Catalogo[] }>("/api/admin/catalogos").then((r) => setCatalogos(r.catalogos)).catch(() => {}); }, []);
+  useEffect(() => {
+    setSel(null);
+    if (catSel === "tenis") return setOtros([]);
+    api<{ productos: ProductoManual[] }>(`/api/admin/catalogos/${catSel}/productos`).then((r) => setOtros(r.productos.map(aPublico))).catch(() => setOtros([]));
+  }, [catSel]);
+  const esTenis = catSel === "tenis";
+  const cat = catalogos.find((c) => c.id === catSel);
+  // El WhatsApp de la promo es el del catálogo
+  const Ac = useMemo(() => (A && cat?.whatsapp ? { ...A, whatsapp: cat.whatsapp, whatsappVisible: cat.whatsappVisible || cat.whatsapp } : A), [A, cat]);
   const list = useMemo(() => {
     const w = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return productos.filter((p) => p.disponible && w.every((x) => (p.nombre + " " + p.marca).toLowerCase().includes(x))).slice(0, 30);
-  }, [q, productos]);
-  const pv = useMemo(() => (sel && A ? aplicarPrecios(sel, A) : null), [sel, A]);
+    return (esTenis ? productos : otros).filter((p) => p.disponible && w.every((x) => (p.nombre + " " + p.marca).toLowerCase().includes(x))).slice(0, 30);
+  }, [q, productos, otros, esTenis]);
+  const pv = useMemo(() => (sel && A ? (esTenis ? aplicarPrecios({ ...sel, url: "" }, A) : sel) : null), [sel, A, esTenis]);
 
   useEffect(() => {
     if (!sel) return;
-    setFoto(0); setFondo(null); setCaption("");
+    setFoto(0); setFondo(null); setCaption(""); setRecorte(null);
+    if (!esTenis) return setItems([]);
     api<{ items: AiItem[] }>(`/api/admin/ai/list?productId=${encodeURIComponent(sel.id)}`).then((r) => setItems(r.items)).catch(() => setItems([]));
-  }, [sel]);
+  }, [sel, esTenis]);
+  // Foto elegida: si ya se recortó antes, se reutiliza
+  useEffect(() => { setRecorte(sel ? recortes.get(sel.imagenes[foto]) || null : null); }, [sel, foto]);
   useEffect(() => {
-    if (!pv || !A || !cv.current) return;
-    drawPromo(cv.current, pv, A, { formato: fmt, tema, fondoIA: fondo || undefined, titular });
-  }, [pv, A, fmt, tema, fondo, titular]);
+    if (!pv || !Ac || !cv.current) return;
+    if (modo === "diseno") drawDiseno(cv.current, { ...pv, imagenes: [pv.imagenes[foto] || pv.imagenes[0], ...pv.imagenes] }, Ac, { formato: fmt, diseno, paleta: PALETAS[paleta], recorte, titular, semilla });
+    else drawPromo(cv.current, pv, Ac, { formato: fmt, tema, fondoIA: fondo || undefined, titular });
+  }, [pv, Ac, fmt, tema, fondo, titular, modo, diseno, paleta, recorte, semilla, foto]);
+  const quitar = async () => {
+    if (!sel) return;
+    const src = sel.imagenes[foto];
+    setRecortando("Preparando…");
+    try {
+      const { quitarFondo } = await import("@/lib/quitarFondo");
+      const png = await quitarFondo(src, (pct, etapa) => setRecortando(`${etapa}${pct > 0 && pct < 100 ? ` ${pct}%` : ""}`));
+      const url = URL.createObjectURL(png);
+      recortes.set(src, url); setRecorte(url); toast("Fondo quitado ✂️");
+    } catch (e) { toast("No se pudo quitar el fondo: " + (e as Error).message, "err"); }
+    setRecortando(null);
+  };
+  const sorprender = () => {
+    const ds = Object.keys(DISENOS) as Diseno[], ps = Object.keys(PALETAS);
+    setDiseno(ds[Math.floor(Math.random() * ds.length)]); setPaleta(ps[Math.floor(Math.random() * ps.length)]); setSemilla(Math.floor(Math.random() * 1e6) + 1);
+  };
   if (!A) return null;
 
   const generar = async () => {
@@ -69,11 +114,16 @@ export default function Promos() {
   };
 
   return (
-    <Page title="Estudio de promos con IA" sub="Convierte la foto real del tenis en una imagen publicitaria y agrégale precio, tallas y tu WhatsApp."
+    <Page title="Estudio de promos" sub="Quita el fondo de la foto y crea afiches con diseño, precio, tallas y tu WhatsApp. O genera una escena con IA."
       actions={A.openaiConfigurada ? <Pill tone="green">OpenAI conectada</Pill> : <Link href="/admin/ajustes"><Pill tone="red">Configura tu llave de OpenAI →</Pill></Link>}>
       <div className="grid gap-5 xl:grid-cols-[320px_1fr_380px]">
         {/* 1. Producto */}
         <Card title="1 · Elige el producto">
+          {catalogos.length > 1 && (
+            <select value={catSel} onChange={(e) => setCatSel(e.target.value)} className={inputCls + " mb-2"}>
+              {catalogos.map((c) => <option key={c.id} value={c.id}>{c.icono} {c.nombre}</option>)}
+            </select>
+          )}
           <label className="mb-2 flex items-center gap-2 rounded-xl border border-neutral-200 px-3"><Search size={16} className="text-neutral-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…" className="h-10 flex-1 outline-none" /></label>
           <div className="grid max-h-[62vh] gap-1 overflow-auto pr-1">
@@ -93,8 +143,8 @@ export default function Promos() {
             <Card><div className="grid h-80 place-items-center text-center text-neutral-500"><div><Wand2 className="mx-auto mb-3" size={36} />Elige un producto para empezar</div></div></Card>
           ) : (
             <>
-              <Card title="2 · Escena con IA">
-                <Field label="Foto de base">
+              <Card title="2 · Diseño">
+                <Field label="Foto">
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {sel.imagenes.map((src, i) => (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -102,7 +152,38 @@ export default function Promos() {
                     ))}
                   </div>
                 </Field>
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Btn variant={recorte ? "ghost" : "dark"} disabled={!!recortando} onClick={quitar}>
+                    {recortando ? <Loader2 size={16} className="animate-spin" /> : <Scissors size={16} />}{recortando || (recorte ? "Fondo quitado ✓ (repetir)" : "Quitar fondo")}
+                  </Btn>
+                  {!recorte && !recortando && <small className="text-neutral-500">Gratis, en tu navegador. La primera vez descarga el recortador (~180 MB).</small>}
+                </div>
+                <div className="mt-4"><Segmented id="modo" value={modo} onChange={setModo} options={[["diseno", "✨ Diseños de afiche"], ["clasico", "Tarjeta / escena IA"]]} /></div>
+                {modo === "diseno" && <>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {(Object.entries(DISENOS) as [Diseno, string][]).map(([k, n]) => (
+                      <motion.button key={k} whileTap={{ scale: 0.95 }} onClick={() => setDiseno(k)}
+                        className={`relative rounded-xl border px-2 py-2.5 text-[12.5px] font-semibold ${diseno === k ? "border-neutral-900 text-white" : "border-neutral-200"}`}>
+                        {diseno === k && <motion.span layoutId="diseno" className="absolute inset-0 rounded-xl bg-neutral-900" />}
+                        <span className="relative">{n}</span>
+                      </motion.button>
+                    ))}
+                    <motion.button whileTap={{ scale: 0.9, rotate: 20 }} onClick={sorprender} className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-400 px-2 py-2.5 text-[12.5px] font-semibold"><Dices size={15} />Sorpréndeme</motion.button>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {Object.entries(PALETAS).map(([k, pa]) => (
+                      <button key={k} onClick={() => setPaleta(k)} title={pa.nombre} aria-label={`Paleta ${pa.nombre}`}
+                        className={`flex h-9 overflow-hidden rounded-full border-2 ${paleta === k ? "border-neutral-900" : "border-transparent"}`}>
+                        <span className="w-5" style={{ background: pa.a }} /><span className="w-3" style={{ background: pa.b }} /><span className="w-2" style={{ background: pa.acc }} />
+                      </button>
+                    ))}
+                    <Segmented id="fmt-d" value={fmt} onChange={setFmt} options={[["story", "Historia"], ["post", "Post"], ["square", "Cuadrado"]]} />
+                  </div>
+                  {!recorte && <p className="mt-2 text-xs text-amber-700">Tip: quita el fondo para que el producto “flote” sobre el diseño, como en los afiches de marca.</p>}
+                </>}
+              </Card>
+              {modo === "clasico" && esTenis && <Card title="Escena con IA">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {Object.entries(ESTILOS).map(([k, e]) => (
                     <motion.button key={k} whileTap={{ scale: 0.95 }} onClick={() => setEstilo(k)}
                       className={`relative rounded-xl border px-2 py-2.5 text-[12.5px] font-semibold ${estilo === k ? "border-neutral-900 text-white" : "border-neutral-200"}`}>
@@ -119,9 +200,9 @@ export default function Promos() {
                     {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}{busy ? "Generando… (30–90 s)" : "Generar con IA"}
                   </Btn>
                 </div>
-              </Card>
+              </Card>}
 
-              {items.length > 0 && (
+              {modo === "clasico" && items.length > 0 && (
                 <Card title="Imágenes generadas" right={<button onClick={() => setFondo(null)} className={`text-xs font-semibold ${!fondo ? "underline" : ""}`}>Usar foto original</button>}>
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     <AnimatePresence initial={false}>
@@ -139,7 +220,7 @@ export default function Promos() {
                 </Card>
               )}
 
-              <Card title="✍️ Texto para publicar (IA)" right={<Segmented id="red" value={red} onChange={setRed} options={[["instagram", "Instagram"], ["whatsapp", "Estado WA"]]} />}>
+              {esTenis && <Card title="✍️ Texto para publicar (IA)" right={<Segmented id="red" value={red} onChange={setRed} options={[["instagram", "Instagram"], ["whatsapp", "Estado WA"]]} />}>
                 <AnimatePresence mode="wait">
                   {caption ? (
                     <motion.pre key="c" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="whitespace-pre-wrap rounded-xl bg-neutral-50 p-3 font-sans text-sm">{caption}</motion.pre>
@@ -149,7 +230,7 @@ export default function Promos() {
                   <Btn variant="ghost" disabled={capBusy || !A.openaiConfigurada} onClick={genCaption}>{capBusy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}{caption ? "Otro texto" : "Generar texto"}</Btn>
                   {caption && <Btn variant="ghost" onClick={() => navigator.clipboard.writeText(caption).then(() => toast("Texto copiado ✔"))}><Copy size={16} />Copiar</Btn>}
                 </div>
-              </Card>
+              </Card>}
             </>
           )}
         </div>
@@ -170,8 +251,8 @@ export default function Promos() {
             </div>
             <div className="mt-3 grid gap-3">
               <Field label="Titular"><select className={inputCls} value={titular} onChange={(e) => setTitular(e.target.value)}>{TITULARES.map((t) => <option key={t} value={t}>{t || "Sin titular"}</option>)}</select></Field>
-              {!fondo && <Segmented id="tema" value={tema} onChange={setTema} options={[["light", "Claro"], ["dark", "Oscuro"]]} />}
-              <Btn onClick={() => cv.current && downloadCanvas(cv.current, `${sel.id}-${fmt}${fondo ? "-ia" : ""}.jpg`)}><Download size={16} />Descargar imagen</Btn>
+              {modo === "clasico" && !fondo && <Segmented id="tema" value={tema} onChange={setTema} options={[["light", "Claro"], ["dark", "Oscuro"]]} />}
+              <Btn onClick={() => cv.current && downloadCanvas(cv.current, `${sel.id}-${fmt}-${modo === "diseno" ? diseno : fondo ? "ia" : "tarjeta"}.jpg`)}><Download size={16} />Descargar imagen</Btn>
               <p className="text-xs text-neutral-500">Precio y tallas salen de tu catálogo ({pv ? money(pv.precio) : ""}), nunca los inventa la IA.</p>
             </div>
           </Card>

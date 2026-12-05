@@ -2,7 +2,8 @@ import "server-only";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { DATA_DIR, getCatalogoPublico } from "./store";
+import { DATA_DIR } from "./store";
+import { getTienda } from "./catalogos";
 import { limpiarCliente, validarCliente, type Cliente } from "./cliente";
 
 export const PEDIDOS_DIR = path.join(DATA_DIR, "pedidos");
@@ -20,6 +21,8 @@ export type Pedido = {
   cliente: Cliente;
   imagen: boolean;
   notaInterna?: string;
+  /** catálogo del pedido (los pedidos viejos no lo tienen: son de tenis) */
+  catalogo?: string;
   /** Conversación tienda ↔ cliente (opcional: los pedidos antiguos no la tienen) */
   mensajes?: Mensaje[];
   /** Cuántos mensajes ha visto cada lado */
@@ -41,13 +44,16 @@ export const idValido = (id: string) => /^[A-Z2-9]{8}$/.test(id);
 
 
 /** Crea el pedido recalculando TODO en el servidor (nunca se confía en precios del navegador) */
-export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string> }) {
+export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string>; catalogo?: string }) {
   const raw = Array.isArray(input.items) ? input.items.slice(0, 30) : [];
   if (!raw.length) throw new Error("El pedido está vacío");
   const cliente = limpiarCliente(input.cliente || {});
   const errores = Object.values(validarCliente(cliente));
   if (errores.length) throw new Error(`Completa tus datos: ${errores[0]}`);
-  const { productos } = await getCatalogoPublico();
+  const catalogo = String(input.catalogo || "tenis");
+  const tienda = await getTienda(catalogo);
+  if (!tienda) throw new Error("Este catálogo no está disponible");
+  const { productos } = tienda;
   const byId = new Map(productos.map((p) => [p.id, p]));
   const items: LineaPedido[] = [];
   for (const it of raw) {
@@ -69,6 +75,7 @@ export async function crearPedido(input: { items?: { id: string; talla: string; 
     ahorro: items.reduce((a, l) => a + ((l.precioAntes || l.precio) - l.precio) * l.qty, 0),
     cliente,
     imagen: false,
+    catalogo,
   };
   await fs.mkdir(PEDIDOS_DIR, { recursive: true });
   await fs.writeFile(path.join(PEDIDOS_DIR, pedido.id + ".json"), JSON.stringify(pedido, null, 2));
