@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { marcarCompraDirecta } from "./compraDirecta";
+import { ponerActividad } from "./actividad";
 import { EnvioGratisNota } from "./EnvioGratis";
 import { ILIMITADO, pocas, txtStockTalla, type ModoStock } from "@/lib/stockVisible";
 import { PrecioTiendaAdmin } from "./ProductCard";
@@ -63,6 +64,9 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
     setAdded(true);
   };
   // Comprar ahora: lo mete a la bolsa (sin duplicarlo) y lleva al cliente a llenar sus datos antes de ir a WhatsApp
+  // "En vivo" del panel: qué hace el cliente en la ficha
+  useEffect(() => { ponerActividad(size ? `👟 Eligió talla ${size}` : "👀 Mirando el producto, sin talla aún"); }, [size]);
+
   const buy = () => {
     if (needSize()) return;
     const c = useCart.getState();

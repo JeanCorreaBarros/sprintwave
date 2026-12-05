@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/components/admin/AdminData";
 import { Card, Page, Stat } from "@/components/admin/ui";
 
-type Activo = { id: string; ciudad: string; region: string; pais: string; cc: string; inicio: number; ultimo: number; pagina: string; producto: string | null; disp: string; origen: string; carrito: number };
+type Activo = { id: string; ciudad: string; region: string; pais: string; cc: string; inicio: number; ultimo: number; pagina: string; producto: string | null; disp: string; origen: string; carrito: number; actividad?: string | null };
 type Resumen = {
   ahora: number; activos: Activo[];
   hoy: { unicos: number; vistas: number; pedidos: number; ciudades: Record<string, number>; paises: Record<string, number>; productos: Record<string, number>; origenes: Record<string, number>; disp: Record<string, number>; horas: number[] };
@@ -91,6 +91,7 @@ export default function EnVivo() {
                       <span className="inline-flex items-center gap-1"><DispIcon d={a.disp} />{a.disp}</span>· vino de {a.origen} · hace {hace(Date.now() - a.inicio)} en el sitio
                     </p>
                     <p className="mt-1 truncate text-sm"><Eye size={13} className="mr-1 inline text-neutral-400" />{a.producto ? <>Viendo <b>{a.producto}</b></> : <>En <b>{a.pagina}</b></>}</p>
+                    {a.actividad && <p className="mt-1 inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />{a.actividad}</p>}
                   </div>
                   {a.carrito > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800"><ShoppingBag size={12} />{a.carrito}</span>}
                 </motion.li>

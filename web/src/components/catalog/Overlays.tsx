@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
 import { pocas, txtStockTalla } from "@/lib/stockVisible";
+import { ponerActividad } from "./actividad";
 import { Check, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
@@ -17,6 +18,7 @@ export function QuickAdd({ p, onClose }: { p: Producto | null; onClose: () => vo
   const img = useRef<HTMLImageElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(null), [p]);
+  useEffect(() => { if (p) { ponerActividad(`📏 Eligiendo talla de ${p.nombre}`); return () => ponerActividad(null); } }, [p]);
   return (
     <Modal open={!!p} onClose={onClose} z={65}>
       {p && <>

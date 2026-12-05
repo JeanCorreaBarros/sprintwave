@@ -2,6 +2,7 @@
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { EnvioGratis } from "./EnvioGratis";
 import { tomarCompraDirecta } from "./compraDirecta";
+import { ponerActividad } from "./actividad";
 import { AvisoPoliticas } from "./LinkPoliticas";
 import { AlertCircle, Check, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -73,6 +74,20 @@ export function BagView() {
     return () => clearTimeout(t);
   }, []);
   const [alertaTalla, setAlertaTalla] = useState(false);
+  // "En vivo" del panel: en qué paso del pedido va el cliente
+  const [escribiendo, setEscribiendo] = useState(false);
+  const enviado = useRef(false);
+  useEffect(() => {
+    if (!lines.length) { if (!enviado.current) ponerActividad(null); return; }
+    enviado.current = false;
+    ponerActividad(
+      orderSt?.fase === "creando" ? "⏳ Generando su pedido…"
+      : orderSt?.fase === "listo" ? "📲 Pedido creado, a punto de enviarlo por WhatsApp"
+      : alertaTalla ? "📏 Confirmando su talla antes de pedir"
+      : !faltan ? "✅ Datos completos, falta tocar WhatsApp"
+      : escribiendo || faltan < REQUERIDOS ? `✍️ Llenando sus datos (${REQUERIDOS - faltan}/${REQUERIDOS})`
+      : `🛍️ Revisando su bolsa (${uni(n)})`);
+  }, [lines.length, n, faltan, escribiendo, orderSt?.fase, alertaTalla]); // eslint-disable-line react-hooks/exhaustive-deps
   const order = async (tallaOk = false) => {
     if (!lines.some((l) => l.ok)) return toast("No hay productos disponibles en tu pedido");
     if (faltan) {
@@ -129,6 +144,8 @@ Comprobante: ${url}
   const sendOrder = () => {
     if (orderSt?.fase !== "listo") return;
     window.open(orderSt.waLink, "_blank");
+    enviado.current = true;
+    ponerActividad("🎉 Envió su pedido por WhatsApp");
     clear();
     setTimeout(() => { setOrderSt(null); toast("¡Gracias! Te responderemos por WhatsApp 🙌"); }, 400);
   };
@@ -189,7 +206,7 @@ Comprobante: ${url}
             <div className="flex items-center justify-between text-[17px]"><span>Total</span><Ticker value={total} className="text-2xl font-extrabold" /></div>
             <EnvioGratis n={n} />
 
-            <div ref={form} className="rounded-xl bg-bg p-3.5">
+            <div ref={form} onFocusCapture={() => setEscribiendo(true)} className="rounded-xl bg-bg p-3.5">
               <div className="mb-2.5 flex items-center justify-between text-sm font-semibold">
                 <span>📦 Tus datos para el envío</span>
                 <AnimatePresence mode="wait">
