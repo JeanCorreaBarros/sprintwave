@@ -12,7 +12,7 @@ import { OPCIONES_AUTO } from "@/lib/autoScan";
 
 export const dynamic = "force-dynamic";
 
-const EDITABLE: (keyof Ajustes)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible", "instagram", "redes", "logoTam", "politicas",
+const EDITABLE: (keyof Ajustes)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible", "instagram", "redes", "logoTam", "politicas", "mostrarStock", "envioGratisDesde",
   "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "urlTienda", "descuentoMayorista",
   "minimoMayorista", "reglasPrecio", "preciosProducto", "politicaPromo", "redondeo", "costoEnvio", "cobroEnvio", "openaiKey", "openaiModeloImagen", "openaiModeloTexto", "portada", "autoEscaneo", "guiaTalla", "generos", "mascota", "seo"];
 
@@ -33,6 +33,8 @@ export async function POST(req: Request) {
   if ("redes" in patch) patch.redes = limpiarRedes(patch.redes);
   // Instagram se guarda como usuario (sale como @usuario en recibos y promos), aunque peguen el link
   if (typeof patch.instagram === "string") patch.instagram = patch.instagram.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0].replace(/[^\w.]/g, "").slice(0, 30);
+  if ("envioGratisDesde" in patch) patch.envioGratisDesde = Math.min(Math.max(Math.round(Number(patch.envioGratisDesde)) || 0, 0), 50);
+  if ("mostrarStock" in patch) patch.mostrarStock = ["siempre", "pocas", "nunca"].includes(String(patch.mostrarStock)) ? patch.mostrarStock : "siempre";
   if ("politicas" in patch) patch.politicas = limpiarPoliticas(patch.politicas);
   if ("logoTam" in patch) patch.logoTam = Math.min(Math.max(Math.round(Number(patch.logoTam)) || 48, 28), 90);
   if ("generos" in patch) patch.generos = limpiarGeneros(patch.generos);

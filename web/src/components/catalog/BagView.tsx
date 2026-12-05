@@ -1,9 +1,11 @@
 "use client";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
+import { EnvioGratis } from "./EnvioGratis";
+import { tomarCompraDirecta } from "./compraDirecta";
 import { AvisoPoliticas } from "./LinkPoliticas";
 import { AlertCircle, Check, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CAMPOS, celularVisible, validarCliente, type CampoCliente } from "@/lib/cliente";
+import { CAMPOS, REQUERIDOS, celularVisible, validarCliente, type CampoCliente } from "@/lib/cliente";
 import { useCart } from "@/lib/cart";
 import { cmTxt, money, waUrl } from "@/lib/format";
 import { drawRecibo } from "@/lib/receiptCanvas";
@@ -58,6 +60,18 @@ export function BagView() {
   const upsellSize = lines[0]?.talla || miTalla;
 
   const [orderSt, setOrderSt] = useState<OrderState>(null);
+  // Llegó desde "Comprar ahora": lleva a los datos y resalta el botón de WhatsApp
+  const [resaltar, setResaltar] = useState(false);
+  useEffect(() => {
+    if (!tomarCompraDirecta()) return;
+    setResaltar(true);
+    const t = setTimeout(() => {
+      form.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const primero = CAMPOS.find((c) => validarCliente(useCart.getState().cliente)[c.k])?.k;
+      if (primero) setTimeout(() => (form.current?.querySelector(`[name="${primero}"]`) as HTMLInputElement | null)?.focus({ preventScroll: true }), 450);
+    }, 350);
+    return () => clearTimeout(t);
+  }, []);
   const [alertaTalla, setAlertaTalla] = useState(false);
   const order = async (tallaOk = false) => {
     if (!lines.some((l) => l.ok)) return toast("No hay productos disponibles en tu pedido");
@@ -101,7 +115,7 @@ export function BagView() {
 🧾 *Pedido #${ped.id}*
 ${lista}
 
-${catalogo.tipo === "tenis" ? "👟" : catalogo.icono} ${uni(ped.pares)} · *Total ${money(ped.total)}*
+${catalogo.tipo === "tenis" ? "👟" : catalogo.icono} ${uni(ped.pares)} · *Total ${money(ped.total)}*${A.envioGratisDesde && ped.pares >= A.envioGratisDesde ? `\n🚚 *Domicilio GRATIS* (${A.envioGratisDesde}+ ${catalogo.tipo === "tenis" ? "pares" : "artículos"})` : ""}
 
 Comprobante: ${url}
 
@@ -173,25 +187,26 @@ Comprobante: ${url}
               <AnimatePresence>{before > total && <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}>Ahorras <b className="text-sale"><Ticker value={before - total} /></b></motion.span>}</AnimatePresence>
             </div>
             <div className="flex items-center justify-between text-[17px]"><span>Total</span><Ticker value={total} className="text-2xl font-extrabold" /></div>
+            <EnvioGratis n={n} />
 
             <div ref={form} className="rounded-xl bg-bg p-3.5">
               <div className="mb-2.5 flex items-center justify-between text-sm font-semibold">
                 <span>📦 Tus datos para el envío</span>
                 <AnimatePresence mode="wait">
                   {faltan ? (
-                    <motion.small key="f" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="font-medium text-muted">{CAMPOS.length - faltan}/{CAMPOS.length} completos</motion.small>
+                    <motion.small key="f" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="font-medium text-muted">{REQUERIDOS - faltan}/{REQUERIDOS} completos</motion.small>
                   ) : (
                     <motion.small key="ok" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="flex items-center gap-1 font-semibold text-wa"><Check size={14} />Listo</motion.small>
                   )}
                 </AnimatePresence>
               </div>
               <div className="grid gap-2.5">
-                {CAMPOS.map(({ k, label, ph, ac, tipo }) => {
+                {CAMPOS.map(({ k, label, ph, ac, tipo, opcional }) => {
                   const err = (verErrores || tocados[k]) && errores[k];
                   const ok = !errores[k] && cliente[k];
                   return (
                     <label key={k} className="grid gap-1">
-                      <span className="text-[12.5px] font-semibold">{label} <span className="text-sale">*</span></span>
+                      <span className="text-[12.5px] font-semibold">{label} {opcional ? <span className="font-normal text-muted">(opcional)</span> : <span className="text-sale">*</span>}</span>
                       <span className="relative">
                         <input name={k} value={cliente[k] ?? ""} placeholder={ph} autoComplete={ac} type={tipo || "text"} inputMode={tipo === "tel" ? "tel" : undefined}
                           maxLength={k === "nota" ? 200 : k === "direccion" ? 160 : 80} aria-invalid={!!err}
@@ -215,7 +230,11 @@ Comprobante: ${url}
               </div>
             </div>
 
+            {resaltar && !faltan && (
+              <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="text-center text-[13px] font-semibold text-wa">✅ ¡Listo! Ahora toca el botón verde para enviar tu pedido 👇</motion.p>
+            )}
             <motion.button onClick={() => order()} whileTap={{ scale: 0.97 }} whileHover={{ scale: 1.01 }}
+              animate={resaltar ? { scale: [1, 1.035, 1] } : undefined} transition={resaltar ? { repeat: Infinity, duration: 1.4, repeatDelay: 0.6 } : undefined}
               className="relative flex h-[58px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-wa text-[15.5px] font-semibold text-white shadow-[0_8px_22px_rgba(31,168,85,.35)]">
               <motion.span className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent"
                 animate={{ x: ["-150%", "350%"] }} transition={{ repeat: Infinity, duration: 2.4, ease: "easeInOut", repeatDelay: 1 }} />

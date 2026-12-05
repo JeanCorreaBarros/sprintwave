@@ -1,5 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
+import { pocas, txtStockTalla } from "@/lib/stockVisible";
 import { Check, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
@@ -11,7 +12,7 @@ import { useCatalog } from "./context";
 
 /** Selector rápido de talla (botón + de las tarjetas) */
 export function QuickAdd({ p, onClose }: { p: Producto | null; onClose: () => void }) {
-  const { CM, flyToCart, openProduct } = useCatalog();
+  const { A, CM, flyToCart, openProduct } = useCatalog();
   const miTalla = useCart((s) => s.miTalla);
   const img = useRef<HTMLImageElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -43,7 +44,7 @@ export function QuickAdd({ p, onClose }: { p: Producto | null; onClose: () => vo
                 className={`flex flex-col items-center rounded-xl border-[1.5px] py-2 pb-1.5 ${!ok ? "striped border-line" : on ? "border-ink bg-ink text-white" : s.talla === miTalla ? "border-ink bg-card" : "border-line bg-card"}`}>
                 <b className={ok ? "" : "font-medium line-through"}>{s.talla}</b>
                 <small className={`text-[10.5px] ${on ? "text-white/80" : "text-muted"}`}>{cmTxt(CM[s.talla])}</small>
-                {ok && s.stock <= 2 && <span className="text-[9.5px] font-bold text-warn">últimas</span>}
+                {ok && txtStockTalla(s.stock, A.mostrarStock) && <span className={`text-[10px] font-bold ${pocas(s.stock) ? "text-warn" : on ? "text-white/80" : "text-[#2a7a2a]"}`}>{txtStockTalla(s.stock, A.mostrarStock)}</span>}
               </motion.button>
             );
           })}

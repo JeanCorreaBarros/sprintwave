@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/Modal";
 import { FacturaModal } from "@/components/admin/FacturaModal";
 import { money, waUrl } from "@/lib/format";
 import { celularVisible } from "@/lib/cliente";
+import { MensajesPedido } from "@/components/admin/MensajesPedido";
 
 type Estado = "nuevo" | "confirmado" | "pagado" | "enviado" | "entregado" | "cancelado";
 type Pedido = {
@@ -220,6 +221,7 @@ export default function Pedidos() {
                                   className="mt-1 inline-flex w-fit items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Escribirle por WhatsApp</a>
                               )}
                             </div>
+                            <MensajesPedido p={p} master={master} />
                             <ChatAdmin p={p} alEnviar={(np) => setLista((l) => l && l.map((x) => (x.id === np.id ? np : x)))} />
                             <textarea rows={2} defaultValue={p.notaInterna || ""} onBlur={(e) => e.target.value !== (p.notaInterna || "") && patch(p.id, { notaInterna: e.target.value })}
                               placeholder="Nota interna (solo tú la ves): guía de envío, pago recibido…" className={inputCls} />

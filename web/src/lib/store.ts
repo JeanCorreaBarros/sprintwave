@@ -32,6 +32,8 @@ export const DEFAULTS: Ajustes = {
   logo: "",
   logoTam: 48,
   politicas: POLITICAS_DEFAULT,
+  mostrarStock: "siempre",
+  envioGratisDesde: 3,
   colorPrincipal: "#111111",
   colorFondo: "#f3f0ea",
   descuentoMayorista: 15,
@@ -56,7 +58,7 @@ export const DEFAULTS: Ajustes = {
 };
 
 const PUBLIC_KEYS: (keyof AjustesPublicos)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible",
-  "instagram", "redes", "logo", "logoTam", "politicas", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla", "mascota", "seo"];
+  "instagram", "redes", "logo", "logoTam", "politicas", "mostrarStock", "envioGratisDesde", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla", "mascota", "seo"];
 
 async function readJSON<T>(f: string, d: T): Promise<T> {
   try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return d; }

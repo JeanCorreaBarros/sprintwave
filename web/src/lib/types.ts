@@ -39,6 +39,10 @@ export type AjustesPublicos = {
   /** alto del logo en la barra de la tienda, en px */
   logoTam?: number;
   politicas?: import("./politicas").Politicas;
+  /** cuánto stock ve el cliente por talla */
+  mostrarStock?: import("./stockVisible").ModoStock;
+  /** domicilio gratis desde N pares/artículos (0 = apagado) */
+  envioGratisDesde?: number;
   colorPrincipal: string;
   colorFondo: string;
   ocultos: string[];
@@ -61,6 +65,8 @@ export type GuiaTalla = {
 };
 
 export type Ajustes = AjustesPublicos & ConfigPrecios & {
+  /** mensajes para copiar y enviar al cliente en cada pedido (privado: solo el panel) */
+  mensajesPedido?: import("./mensajesPedido").PlantillaMensaje[];
   urlTienda: string;
   descuentoMayorista: number;
   minimoMayorista: number;

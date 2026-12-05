@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import { listPedidos } from "./pedidos";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { avisarVisitante } from "./adminPush";
@@ -132,18 +133,26 @@ export async function resumenVivo() {
   for (const [k, v] of S.activos) if (ahora - v.ultimo > ACTIVO_MS) S.activos.delete(k);
   const activos = [...S.activos.values()].sort((a, b) => b.ultimo - a.ultimo);
   const d = await diaActual();
+  // Pedidos por día: se cuentan de los pedidos que EXISTEN (si borras uno, deja de contar)
+  const porDia: Record<string, number> = {};
+  try {
+    for (const p of await listPedidos()) {
+      const f = new Date(p.fecha).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+      porDia[f] = (porDia[f] || 0) + 1;
+    }
+  } catch {}
   // últimos 7 días
   const semana: { fecha: string; unicos: number; vistas: number; pedidos: number }[] = [];
   for (let i = 6; i >= 0; i--) {
     const f = new Date(Date.now() - i * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
     let x: Dia | null = f === d.fecha ? d : null;
     if (!x) { try { x = JSON.parse(await fs.readFile(path.join(DIR, f + ".json"), "utf8")); } catch { x = null; } }
-    semana.push({ fecha: f, unicos: x?.unicos.length || 0, vistas: x?.vistas || 0, pedidos: x?.pedidos || 0 });
+    semana.push({ fecha: f, unicos: x?.unicos.length || 0, vistas: x?.vistas || 0, pedidos: porDia[f] || 0 });
   }
   return {
     ahora,
     activos: activos.map(({ sid, ...a }) => ({ ...a, id: sid.slice(0, 6) })),
-    hoy: { unicos: d.unicos.length, vistas: d.vistas, pedidos: d.pedidos, ciudades: d.ciudades, paises: d.paises, productos: d.productos, origenes: d.origenes, disp: d.disp, horas: d.horas },
+    hoy: { unicos: d.unicos.length, vistas: d.vistas, pedidos: porDia[d.fecha] || 0, ciudades: d.ciudades, paises: d.paises, productos: d.productos, origenes: d.origenes, disp: d.disp, horas: d.horas },
     semana,
   };
 }

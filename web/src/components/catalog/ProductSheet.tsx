@@ -1,5 +1,8 @@
 "use client";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
+import { marcarCompraDirecta } from "./compraDirecta";
+import { EnvioGratisNota } from "./EnvioGratis";
+import { ILIMITADO, pocas, txtStockTalla, type ModoStock } from "@/lib/stockVisible";
 import { PrecioTiendaAdmin } from "./ProductCard";
 import { Check, ChevronLeft, ImageIcon, Share2, ShoppingBag, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -29,7 +32,7 @@ export function ProductSheet({ p, onClose }: { p: Producto | null; onClose: () =
 }
 
 function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
-  const { A, CM, flyToCart, toast, productLink, catalogo, preciosTienda, master } = useCatalog();
+  const { A, CM, flyToCart, toast, catalogo, preciosTienda, master, go } = useCatalog();
   const miTalla = useCart((s) => s.miTalla);
   const [size, setSize] = useState<string | null>(() => p.tallas.find((t) => t.talla === miTalla && t.stock > 0)?.talla ?? null);
   const [slide, setSlide] = useState(0);
@@ -59,10 +62,13 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
     flyToCart(img || null, p.id, size!, e.currentTarget);
     setAdded(true);
   };
+  // Comprar ahora: lo mete a la bolsa (sin duplicarlo) y lleva al cliente a llenar sus datos antes de ir a WhatsApp
   const buy = () => {
     if (needSize()) return;
-    const msg = `¡Hola! 👋 Quiero comprar:\n\n${catalogo.tipo === "tenis" ? "👟" : catalogo.icono} *${p.nombre}*${p.marca ? ` (${p.marca})` : ""}\n📏 Talla: *${size}*${CM[size!] ? ` (${cmTxt(CM[size!])})` : ""}\n💰 Precio: *${money(price)}*\n\n${productLink(p.id)}\n\n¿Está disponible?`;
-    window.open(waUrl(A.whatsapp, msg), "_blank");
+    const c = useCart.getState();
+    if (!c.items.some((x) => x.id === p.id && x.talla === size)) { c.add(p.id, size!); c.doBump(); }
+    marcarCompraDirecta();
+    go("bag");
   };
 
   return (
@@ -129,7 +135,8 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
               </div>,
               ...(preciosTienda?.[p.id] ? [<div key="adm" className="mt-1.5"><PrecioTiendaAdmin grande tuyo={price}
                 tienda={(size && preciosTienda[p.id].tallas[size]) || preciosTienda[p.id].tienda} antes={size ? null : preciosTienda[p.id].antes} /></div>] : []),
-              <StockPill key="s" p={p} t={t} />,
+              <StockPill key="s" p={p} t={t} modo={A.mostrarStock} />,
+              <EnvioGratisNota key="env" />,
             ].map((el, i) => <motion.div key={i} variants={{ h: { opacity: 0, y: 12 }, s: { opacity: 1, y: 0 } }}>{el}</motion.div>)}
 
             <div className="mb-2.5 mt-5 flex items-baseline justify-between text-xs font-bold uppercase tracking-widest">
@@ -147,7 +154,7 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
                     {on && <motion.span layoutId="size-pill" className="absolute inset-0 bg-ink" transition={{ type: "spring", damping: 25, stiffness: 400 }} />}
                     <b className={`relative text-base ${ok ? "" : "font-medium line-through"}`}>{s.talla}</b>
                     <small className={`relative text-[10.5px] ${on ? "text-white/80" : "text-muted"}`}>{cmTxt(CM[s.talla])}</small>
-                    {ok && s.stock <= 2 && <span className={`relative text-[9.5px] font-bold ${on ? "text-amber-300" : "text-warn"}`}>últimas</span>}
+                    {ok && txtStockTalla(s.stock, A.mostrarStock) && <span className={`relative text-[10px] font-bold ${pocas(s.stock) ? (on ? "text-amber-300" : "text-warn") : on ? "text-white/80" : "text-[#2a7a2a]"}`}>{txtStockTalla(s.stock, A.mostrarStock)}</span>}
                   </motion.button>
                 );
               })}
@@ -201,13 +208,17 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
   );
 }
 
-function StockPill({ p, t }: { p: Producto; t?: Producto["tallas"][number] }) {
+function StockPill({ p, t, modo = "siempre" }: { p: Producto; t?: Producto["tallas"][number]; modo?: ModoStock }) {
   const avail = inStock(p);
-  let cls = "bg-[#e6f4e6] text-[#2a7a2a]", txt = `${avail.length} talla${avail.length > 1 ? "s" : ""} disponible${avail.length > 1 ? "s" : ""}`;
+  const contable = avail.filter((x) => x.stock < ILIMITADO);
+  const total = contable.reduce((s, x) => s + x.stock, 0);
+  const verTotal = modo === "siempre" && contable.length === avail.length && total > 0;
+  let cls = "bg-[#e6f4e6] text-[#2a7a2a]", txt = `${avail.length} talla${avail.length > 1 ? "s" : ""} disponible${avail.length > 1 ? "s" : ""}${verTotal ? ` · ${total} ${total === 1 ? "unidad" : "unidades"} en stock` : ""}`;
   if (!avail.length) { cls = "bg-[#eee] text-[#777]"; txt = "Agotado"; }
   else if (t) {
-    if (t.stock <= 2) { cls = "bg-[#fff1dc] text-warn"; txt = `¡Última${t.stock > 1 ? "s" : ""} ${t.stock} en talla ${t.talla}!`; }
-    else txt = `Disponible en talla ${t.talla}`;
+    const n = txtStockTalla(t.stock, modo);
+    if (pocas(t.stock)) { cls = "bg-[#fff1dc] text-warn"; txt = t.stock === 1 ? `¡Queda solo 1 en talla ${t.talla}!` : `¡Quedan solo ${t.stock} en talla ${t.talla}!`; }
+    else txt = n ? `${n} en talla ${t.talla}` : `Disponible en talla ${t.talla}`;
   }
   return (
     <AnimatePresence mode="wait">

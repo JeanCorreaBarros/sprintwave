@@ -1,0 +1,25 @@
+import { requireAdmin, sesion } from "@/lib/guard";
+import { DIAS, POLITICAS_DEFAULT } from "@/lib/politicas";
+import { limpiarMensajes, MENSAJES_DEFAULT } from "@/lib/mensajesPedido";
+import { getAjustes, saveAjustes } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
+
+// Plantillas de mensajes para los pedidos (las usa el dueño y los encargados; solo el dueño las edita)
+export async function GET() {
+  if (!(await sesion())) return Response.json({ error: "No autorizado" }, { status: 401 });
+  const a = await getAjustes();
+  const pol = { ...POLITICAS_DEFAULT, ...a.politicas };
+  return Response.json({
+    mensajes: a.mensajesPedido?.length ? a.mensajesPedido : MENSAJES_DEFAULT,
+    datos: { tienda: a.nombre, whatsapp: a.whatsappVisible || a.whatsapp, dia: DIAS[pol.diaPedidos], min: pol.diasMin, max: pol.diasMax },
+  });
+}
+
+export async function POST(req: Request) {
+  const deny = await requireAdmin(); if (deny) return deny;
+  const { mensajes } = await req.json().catch(() => ({}));
+  const limpio = limpiarMensajes(mensajes);
+  await saveAjustes({ mensajesPedido: limpio });
+  return Response.json({ mensajes: limpio });
+}

@@ -1,5 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
+import type { ModoStock } from "@/lib/stockVisible";
 import { Plus, Save, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, useAdmin } from "@/components/admin/AdminData";
@@ -13,7 +14,7 @@ import { linkRed, REDES, type Redes } from "@/lib/redes";
 import { IconoRed } from "@/components/catalog/RedesSociales";
 import { DIAS, POLITICAS_DEFAULT, type Politicas } from "@/lib/politicas";
 
-type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; logoTam: number; beneficios: Beneficio[]; guiaTalla: GuiaTalla; mascota: Mascota; seo: Seo; politicas: Politicas };
+type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; logoTam: number; beneficios: Beneficio[]; guiaTalla: GuiaTalla; mascota: Mascota; seo: Seo; politicas: Politicas; mostrarStock: ModoStock; envioGratisDesde: number };
 const ICONOS = [["ruler", "📏 Regla"], ["camera", "📷 Cámara"], ["chat", "💬 Chat"], ["bag", "🛍️ Bolsa"], ["home", "🏠 Casa"]];
 
 export default function Negocio() {
@@ -22,7 +23,7 @@ export default function Negocio() {
   const [drag, setDrag] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, redes: A.redes || {}, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, logoTam: A.logoTam || 48, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...A.mascota }, seo: { ...SEO_DEFAULT, ...A.seo }, politicas: { ...POLITICAS_DEFAULT, ...A.politicas } });
+    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, redes: A.redes || {}, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, logoTam: A.logoTam || 48, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...A.mascota }, seo: { ...SEO_DEFAULT, ...A.seo }, politicas: { ...POLITICAS_DEFAULT, ...A.politicas }, mostrarStock: A.mostrarStock || "siempre", envioGratisDesde: A.envioGratisDesde ?? 3 });
   }, [A, f]);
   if (!A || !f) return null;
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
@@ -148,6 +149,22 @@ export default function Negocio() {
               Para salir primero: 1) registra tu tienda en <b>Google Search Console</b> y envía <code>/sitemap.xml</code>; 2) crea tu <b>Perfil de Empresa en Google</b> (Maps) en tu ciudad con este link; 3) pon el link de la tienda en tu Instagram y TikTok; 4) pide reseñas en Google a tus clientes.
             </p>
           </div>
+        </div>
+      </Card>
+
+      <Card title="🛒 Compra: stock y domicilio" className="mt-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Cantidad en stock que ve el cliente en cada talla">
+            <select className={inputCls} value={f.mostrarStock} onChange={(e) => set({ mostrarStock: e.target.value as ModoStock })}>
+              <option value="siempre">Siempre (“Quedan 6”, “¡Queda 1!”)</option>
+              <option value="pocas">Solo cuando quedan pocas (3 o menos)</option>
+              <option value="nunca">Nunca (solo disponible / agotado)</option>
+            </select>
+          </Field>
+          <Field label="Domicilio GRATIS desde (pares o artículos)">
+            <input type="number" min={0} max={50} className={inputCls} value={f.envioGratisDesde} onChange={(e) => set({ envioGratisDesde: +e.target.value })} />
+            <small className="font-normal text-neutral-500">0 = sin domicilio gratis. Sale en la ficha del producto, en la bolsa (con barra de progreso) y en el mensaje del pedido.</small>
+          </Field>
         </div>
       </Card>
 

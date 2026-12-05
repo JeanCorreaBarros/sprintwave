@@ -3,14 +3,16 @@
 export type Cliente = { nombre: string; celular: string; ciudad: string; direccion: string; nota: string };
 export type CampoCliente = keyof Cliente;
 
+/** Campos que sí son obligatorios */
+export const REQUERIDOS = 4;
 export const CLIENTE_VACIO: Cliente = { nombre: "", celular: "", ciudad: "", direccion: "", nota: "" };
 
-export const CAMPOS: { k: CampoCliente; label: string; ph: string; ac: string; tipo?: "tel" }[] = [
+export const CAMPOS: { k: CampoCliente; label: string; ph: string; ac: string; tipo?: "tel"; opcional?: boolean }[] = [
   { k: "nombre", label: "Nombre completo", ph: "Ej: Laura Gómez", ac: "name" },
   { k: "celular", label: "Celular (WhatsApp)", ph: "Ej: 300 123 4567", ac: "tel", tipo: "tel" },
   { k: "ciudad", label: "Ciudad", ph: "Ej: Popayán", ac: "address-level2" },
   { k: "direccion", label: "Dirección y barrio", ph: "Ej: Cra 5 #10-20, barrio Centro", ac: "street-address" },
-  { k: "nota", label: "Nota", ph: "Ej: horario de entrega, es para regalo…", ac: "off" },
+  { k: "nota", label: "Nota", ph: "Ej: horario de entrega, es para regalo…", ac: "off", opcional: true },
 ];
 
 const MAX: Record<CampoCliente, number> = { nombre: 80, celular: 20, ciudad: 60, direccion: 160, nota: 200 };
@@ -31,7 +33,6 @@ export function validarCliente(c: Partial<Cliente>): Partial<Record<CampoCliente
   if (!/^3\d{9}$/.test(normalizarCelular(t("celular")))) e.celular = "Escribe un celular de 10 dígitos (ej: 300 123 4567)";
   if (t("ciudad").length < 3) e.ciudad = "Escribe tu ciudad";
   if (t("direccion").length < 6) e.direccion = "Escribe tu dirección completa con barrio";
-  if (t("nota").length < 2) e.nota = "Escribe una nota (si no tienes, pon “ninguna”)";
   return e;
 }
 
