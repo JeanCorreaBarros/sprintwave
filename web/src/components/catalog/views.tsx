@@ -292,10 +292,15 @@ export function SizesView() {
   const vals = A.tablaTallas.map((r) => r[1]);
   const min = Math.min(...vals), max = Math.max(...vals);
   return (
-    <div className="mx-auto max-w-xl">
-      <h2 className="mb-1 mt-5 font-display text-[21px] font-extrabold uppercase tracking-wide">Guía de tallas</h2>
-      <p className="mb-3.5 text-[13.5px] text-muted">Mide tu pie en 1 minuto. Solo necesitas una hoja, un lápiz y una regla.</p>
-      <ComoMedir pasos={g.pasos} cm={ej.cm} talla={ej.talla} className="mb-4" />
+    <div className="mx-auto max-w-xl md:max-w-none">
+      <h2 className="mb-1 mt-5 font-display text-[21px] font-extrabold uppercase tracking-wide md:mt-8 md:text-[28px]">Guía de tallas</h2>
+      <p className="mb-3.5 text-[13.5px] text-muted md:mb-6 md:text-[15px]">Mide tu pie en 1 minuto. Solo necesitas una hoja, un lápiz y una regla.</p>
+      {/* En PC: animación y medidor a la izquierda, tabla a la derecha */}
+      <div className="md:grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start md:gap-8">
+      <div className="md:sticky md:top-24">
+      <ComoMedir pasos={g.pasos} cm={ej.cm} talla={ej.talla} className="mb-4 md:mb-0" />
+      </div>
+      <div>
       <div className="rounded-2xl border border-line bg-card p-5">
         <ol className="mb-3.5 list-decimal pl-5 text-sm leading-relaxed">
           {g.pasos.map((x, i) => <li key={i}>{x}</li>)}
@@ -316,6 +321,8 @@ export function SizesView() {
       </table>
       <p className="text-[12.5px] text-muted">Si estás entre dos tallas, elige la mayor. ¿Dudas?{" "}
         <a className="font-semibold text-ink" href={waUrl(A.whatsapp, "¡Hola! Necesito ayuda para elegir mi talla 👟")} target="_blank" rel="noopener">Escríbenos por WhatsApp</a>.</p>
+      </div>
+      </div>
     </div>
   );
 }

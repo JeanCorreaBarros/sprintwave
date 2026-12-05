@@ -12,6 +12,7 @@ import { FlyLayer, type FlyHandle } from "./FlyLayer";
 import { AddedDrawer, BagBar, QuickAdd, Toasts } from "./Overlays";
 import { ProductSheet } from "./ProductSheet";
 import { useLatido } from "./useLatido";
+import { FooterWeb } from "./FooterWeb";
 import { CintaTemporada, coloresTemporada, DecoHeader, EfectosTemporada, useTemporada } from "./Festividad";
 import { AvisoMensajes } from "./AvisoMensajes";
 import { HomeView, ShopView, SizesView, type ShopFilters } from "./views";
@@ -129,7 +130,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
         </header>
         <SelectorCatalogos />
 
-        <main className="mx-auto max-w-[1180px] px-4 pb-[calc(110px+env(safe-area-inset-bottom))] md:pb-24">
+        <main className="mx-auto max-w-[1180px] px-4 pb-[calc(110px+env(safe-area-inset-bottom))] md:pb-6">
           <AnimatePresence mode="wait">
             <motion.div key={view} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
               {view === "home" && (tenis ? <HomeView /> : <HomeModa />)}
@@ -139,6 +140,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
             </motion.div>
           </AnimatePresence>
         </main>
+        <FooterWeb />
 
         <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-line bg-card pt-1.5 md:hidden">
           {tabs.map(([v, label, I]) => (
