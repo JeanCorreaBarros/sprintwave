@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/catalog/PrintButton";
+import { ChatComprobante } from "@/components/catalog/ChatComprobante";
 import { cmTxt, money } from "@/lib/format";
 import { getPedido } from "@/lib/pedidos";
 import { celularVisible } from "@/lib/cliente";
@@ -84,6 +85,7 @@ export default async function PedidoPage(props: PageProps<"/pedido/[id]">) {
         </section>
         <p className="px-7 pb-7 text-center text-xs text-neutral-500">Precios sujetos a confirmación de disponibilidad. ¡Gracias por tu compra!</p>
       </article>
+      <ChatComprobante id={p.id} tienda={a.nombre} />
       <div className="mx-auto mt-5 flex max-w-2xl flex-wrap justify-center gap-2 print:hidden">
         <PrintButton />
         {p.imagen && <a href={`/pedido/${p.id}/imagen`} download={`pedido-${p.id}.jpg`} className="rounded-xl border-[1.5px] border-neutral-900 bg-white px-5 py-3 text-sm font-semibold">Descargar imagen</a>}

@@ -2,12 +2,13 @@ import { requireAdmin } from "@/lib/guard";
 import { ajustesPanel, getAjustes, saveAjustes } from "@/lib/store";
 import type { Ajustes } from "@/lib/types";
 import { limpiarPortada } from "@/lib/portada";
+import { OPCIONES_AUTO } from "@/lib/autoScan";
 
 export const dynamic = "force-dynamic";
 
 const EDITABLE: (keyof Ajustes)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible", "instagram",
   "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "urlTienda", "descuentoMayorista",
-  "minimoMayorista", "reglasPrecio", "preciosProducto", "politicaPromo", "redondeo", "costoEnvio", "cobroEnvio", "openaiKey", "openaiModeloImagen", "openaiModeloTexto", "portada"];
+  "minimoMayorista", "reglasPrecio", "preciosProducto", "politicaPromo", "redondeo", "costoEnvio", "cobroEnvio", "openaiKey", "openaiModeloImagen", "openaiModeloTexto", "portada", "autoEscaneo"];
 
 export async function GET() {
   const deny = await requireAdmin(); if (deny) return deny;
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
   for (const k of EDITABLE) if (k in body) patch[k] = body[k];
   if (patch.openaiKey === "" || patch.openaiKey == null) delete patch.openaiKey; // vacío = no cambiar
   if ("portada" in patch) patch.portada = limpiarPortada(patch.portada);
+  if ("autoEscaneo" in patch) patch.autoEscaneo = OPCIONES_AUTO.includes(Number(patch.autoEscaneo)) ? Number(patch.autoEscaneo) : 6;
   if (body.borrarOpenaiKey) patch.openaiKey = "";
   if (typeof patch.whatsapp === "string") {
     let w = patch.whatsapp.replace(/\D/g, "");

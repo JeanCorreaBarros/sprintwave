@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { avisarVisitante } from "./adminPush";
 import { DATA_DIR } from "./store";
 
 /**
@@ -106,6 +107,8 @@ export async function registrarLatido(req: Request, body: { sid?: string; pagina
     const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
     a = { ...geo, sid, inicio: ahora, ultimo: ahora, pagina, producto, disp, origen: origenDe(String(body.ref || ""), host) || "Directo", carrito: 0 };
     S.activos.set(sid, a);
+    if (!/(?:^|;\s*)adm_session=/.test(req.headers.get("cookie") || ""))
+      avisarVisitante(a.ciudad ? `${a.ciudad}${a.cc ? `, ${a.cc}` : ""}` : a.pais, () => S.activos.size);
     // visitante único del día (hash del sid + fecha, sin IP)
     const u = crypto.createHash("sha256").update(sid + d.fecha).digest("base64url").slice(0, 12);
     if (!d.unicos.includes(u)) {

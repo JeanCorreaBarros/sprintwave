@@ -1,5 +1,7 @@
-import { crearPedido, uploadToken } from "@/lib/pedidos";
+import { clienteToken, crearPedido, uploadToken } from "@/lib/pedidos";
 import { contarPedido } from "@/lib/visitas";
+import { avisarAdmin } from "@/lib/adminPush";
+import { money } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,9 @@ export async function POST(req: Request) {
     const body = await req.json();
     const pedido = await crearPedido(body);
     contarPedido().catch(() => {});
-    return Response.json({ pedido, token: uploadToken(pedido.id) });
+    avisarAdmin("pedidos", `🛍️ Nuevo pedido #${pedido.id} · ${money(pedido.total)}`,
+      `${pedido.cliente.nombre || "Cliente"}${pedido.cliente.ciudad ? " (" + pedido.cliente.ciudad + ")" : ""} · ${pedido.pares} par${pedido.pares > 1 ? "es" : ""}`, "/admin/pedidos");
+    return Response.json({ pedido, token: uploadToken(pedido.id), clave: clienteToken(pedido.id) });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }

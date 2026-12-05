@@ -10,6 +10,7 @@ import { OrderSuccess, type OrderState } from "./OrderSuccess";
 import { ConfirmDialog } from "../ui/Modal";
 import { WhatsAppIcon } from "../ui/WhatsAppIcon";
 import { useCatalog } from "./context";
+import { activarNotificaciones, guardarMiPedido, pushPermiso } from "@/lib/misPedidos";
 import { ProductCard } from "./ProductCard";
 
 /** Número que "corre" hasta el valor nuevo */
@@ -75,6 +76,8 @@ export function BagView() {
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "No se pudo crear el pedido");
       const ped = j.pedido;
+      guardarMiPedido(ped.id, j.clave);
+      if (pushPermiso() === "granted") activarNotificaciones(ped.id, j.clave, false).catch(() => {});
       // 2) Comprobante con fotos (imagen JPG)
       const cv = document.createElement("canvas");
       await drawRecibo(cv, ped, A, CM);
@@ -98,7 +101,7 @@ ${lista}
 Comprobante: ${url}
 
 ¿Me confirmas disponibilidad y forma de pago? 🙌`;
-      setOrderSt({ fase: "listo", id: ped.id, total: ped.total, pares: ped.pares, img, url, waLink: waUrl(A.whatsapp, msg) });
+      setOrderSt({ fase: "listo", clave: j.clave, id: ped.id, total: ped.total, pares: ped.pares, img, url, waLink: waUrl(A.whatsapp, msg) });
     } catch (e) {
       setOrderSt(null);
       toast((e as Error).message);

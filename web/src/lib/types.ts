@@ -47,6 +47,8 @@ export type Ajustes = AjustesPublicos & ConfigPrecios & {
   openaiModeloImagen: string;
   openaiModeloTexto: string;
   ultimoEscaneo?: ResumenEscaneo | null;
+  /** horas entre escaneos automáticos (0 = apagado) */
+  autoEscaneo: number;
 };
 
 export type ResumenEscaneo = { total: number; conStock: number; enPromo: number; fotosBorradas: number; fecha: string };

@@ -1,12 +1,14 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Download, ExternalLink, Loader2 } from "lucide-react";
+import { Bell, BellRing, Download, ExternalLink, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { activarNotificaciones, esIOSsinInstalar, pushPermiso, pushSoportado } from "@/lib/misPedidos";
 import { money } from "@/lib/format";
 import { WhatsAppIcon } from "../ui/WhatsAppIcon";
 
 export type OrderState =
   | { fase: "creando" }
-  | { fase: "listo"; id: string; total: number; pares: number; img: string | null; waLink: string; url: string }
+  | { fase: "listo"; clave: string; id: string; total: number; pares: number; img: string | null; waLink: string; url: string }
   | null;
 
 /** Pantalla de pedido creado: comprobante + botón para enviarlo por WhatsApp */
@@ -53,6 +55,7 @@ export function OrderSuccess({ state, onSend, onClose }: { state: OrderState; on
                     {state.img && <a href={state.img} download={`pedido-${state.id}.jpg`} className="flex h-11 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-ink text-sm font-semibold"><Download size={16} />Descargar</a>}
                     <a href={state.url} target="_blank" rel="noopener" className="flex h-11 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-ink text-sm font-semibold"><ExternalLink size={16} />Ver comprobante</a>
                   </div>
+                  <Avisame id={state.id} clave={state.clave} />
                   <button onClick={onClose} className="text-sm text-muted underline underline-offset-4">Volver al catálogo</button>
                 </div>
               </>
@@ -61,5 +64,23 @@ export function OrderSuccess({ state, onSend, onClose }: { state: OrderState; on
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** Ofrece avisarle al cliente (notificación) cuando la tienda le responda */
+function Avisame({ id, clave }: { id: string; clave: string }) {
+  const [st, setSt] = useState<"ofrecer" | "activa" | "nada" | "ios">("nada");
+  useEffect(() => {
+    if (!clave) return;
+    if (esIOSsinInstalar()) setSt("ios");
+    else if (!pushSoportado() || pushPermiso() === "denied") setSt("nada");
+    else setSt(pushPermiso() === "granted" ? "activa" : "ofrecer");
+  }, [clave]);
+  if (st === "activa") return <p className="flex items-center justify-center gap-1.5 text-xs font-semibold text-wa"><BellRing size={14} />Te avisaremos aquí cuando te respondan</p>;
+  if (st === "ios") return <p className="text-center text-xs text-muted">Te responderemos aquí mismo: vuelve a la tienda para ver los mensajes.</p>;
+  if (st !== "ofrecer") return null;
+  return (
+    <button onClick={async () => setSt((await activarNotificaciones(id, clave)) === "ok" ? "activa" : "nada")}
+      className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-soft text-sm font-semibold"><Bell size={16} />Avísame cuando me respondan</button>
   );
 }

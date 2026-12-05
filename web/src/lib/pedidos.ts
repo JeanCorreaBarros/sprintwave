@@ -20,7 +20,16 @@ export type Pedido = {
   cliente: Cliente;
   imagen: boolean;
   notaInterna?: string;
+  /** Conversación tienda ↔ cliente (opcional: los pedidos antiguos no la tienen) */
+  mensajes?: Mensaje[];
+  /** Cuántos mensajes ha visto cada lado */
+  leidoCliente?: number;
+  leidoTienda?: number;
+  /** Suscripciones de notificaciones del navegador del cliente */
+  push?: SuscripcionPush[];
 };
+export type Mensaje = { de: "tienda" | "cliente"; texto: string; fecha: string };
+export type SuscripcionPush = { endpoint: string; keys: { p256dh: string; auth: string } };
 
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export function nuevoId(n = 8) {
@@ -86,4 +95,19 @@ export async function listPedidos(): Promise<Pedido[]> {
 /** Token firmado para que el navegador que creó el pedido suba su comprobante */
 export function uploadToken(id: string) {
   return crypto.createHmac("sha256", process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || "x").update("img." + id).digest("base64url");
+}
+
+/** Llave del cliente: solo el navegador que hizo el pedido la tiene (para leer y responder mensajes) */
+export function clienteToken(id: string) {
+  return crypto.createHmac("sha256", process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || "x").update("cli." + id).digest("base64url").slice(0, 24);
+}
+export function tokenValido(id: string, tok: unknown) {
+  const t = String(tok || ""), good = clienteToken(id);
+  return t.length === good.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(good));
+}
+/** Lo que ve el cliente de su conversación (nunca notas internas ni datos del panel) */
+export function vistaCliente(p: Pedido) {
+  const mensajes = p.mensajes || [];
+  const nuevos = mensajes.slice(p.leidoCliente || 0).filter((m) => m.de === "tienda").length;
+  return { id: p.id, estado: p.estado, fecha: p.fecha, total: p.total, pares: p.pares, mensajes, nuevos, notificaciones: (p.push || []).length > 0 };
 }

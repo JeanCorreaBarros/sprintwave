@@ -34,6 +34,9 @@ export default function Dashboard() {
   const pct = scan?.corriendo ? w[0] + (scan.total ? (scan.hecho / scan.total) * w[1] : 0) : scan?.resultado ? 100 : 0;
   const d = actualizado ? new Date(actualizado) : null;
   const ago = d ? Math.round((Date.now() - d.getTime()) / 36e5) : 0;
+  const ult = A?.ultimoEscaneo?.fecha ? new Date(A.ultimoEscaneo.fecha).getTime() : 0;
+  const prox = A?.autoEscaneo ? Math.max(ult + A.autoEscaneo * 36e5, Date.now() + 5 * 60e3) : 0;
+  const proximo = prox ? new Date(prox).toLocaleString("es-CO", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
 
   return (
     <Page title="Panel de administración" sub="Escanea tu tienda proveedora para actualizar productos, tallas, stock y precios.">
@@ -51,6 +54,18 @@ export default function Dashboard() {
           <Btn variant="green" disabled={scan?.corriendo} onClick={() => api("/api/admin/scan", { url }).catch((e) => toast(e.message, "err"))}>
             <RefreshCw size={16} className={scan?.corriendo ? "animate-spin" : ""} />{scan?.corriendo ? "Escaneando…" : "Escanear ahora"}
           </Btn>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-neutral-50 p-3 text-sm">
+          <b>⏱️ Actualizar solo:</b>
+          <select value={A?.autoEscaneo ?? 6} onChange={async (e) => {
+            const v = Number(e.target.value);
+            try { await api("/api/admin/settings", { autoEscaneo: v, ...(url && url !== A?.urlTienda ? { urlTienda: url } : {}) }); await reload(); toast(v ? `Se actualizará solo cada ${v} h` : "Actualización automática apagada"); }
+            catch (er) { toast((er as Error).message, "err"); }
+          }} className="h-9 rounded-lg border border-neutral-200 bg-white px-2 font-semibold">
+            <option value={0}>Apagado</option>
+            {[1, 3, 6, 12, 24].map((h) => <option key={h} value={h}>Cada {h} hora{h > 1 ? "s" : ""}</option>)}
+          </select>
+          <span className="text-neutral-500">{!A?.autoEscaneo ? "Solo cuando le des a “Escanear ahora”." : !A.urlTienda ? "Escanea una vez para guardar el link." : proximo ? `Próximo: ${proximo}` : ""}</span>
         </div>
         <p className="mt-2 text-[12.5px] text-neutral-500">Pega el link de la tienda Jumpseller. Lee referencias, marcas, tallas con stock, precios con descuento y fotos (1–3 min). Las fotos ya descargadas no se vuelven a bajar. Tus reglas de precios se aplican solas después de escanear.</p>
         <AnimatePresence>

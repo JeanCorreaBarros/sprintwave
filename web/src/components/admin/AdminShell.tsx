@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdminDataProvider, useAdmin } from "./AdminData";
+import { AvisosAdmin } from "./AvisosAdmin";
 
 const NAV = [
   ["/admin", "Inicio y escaneo", Gauge],
@@ -51,8 +52,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 </Link>
               );
             })}
+            <span className="lg:hidden"><AvisosAdmin compacto /></span>
           </nav>
           <div className="mt-auto hidden gap-2 pt-4 lg:grid">
+            <AvisosAdmin />
             <a href="/" target="_blank" className="flex items-center justify-center gap-2 rounded-xl bg-white/10 py-2.5 text-sm font-semibold hover:bg-white/15">Ver mi catálogo <ExternalLink size={15} /></a>
             <button onClick={logout} className="flex items-center justify-center gap-2 rounded-xl py-2 text-sm text-neutral-400 hover:text-white"><LogOut size={15} />Cerrar sesión</button>
           </div>

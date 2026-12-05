@@ -11,6 +11,7 @@ import { FlyLayer, type FlyHandle } from "./FlyLayer";
 import { AddedDrawer, BagBar, QuickAdd, Toasts } from "./Overlays";
 import { ProductSheet } from "./ProductSheet";
 import { useLatido } from "./useLatido";
+import { AvisoMensajes } from "./AvisoMensajes";
 import { HomeView, ShopView, SizesView, type ShopFilters } from "./views";
 
 const HASH: Record<View, string> = { home: "", shop: "#tienda", sizes: "#tallas", bag: "#pedido" };
@@ -125,6 +126,7 @@ export function CatalogApp({ productos, ajustes: A, initialProductId }: { produc
         <QuickAdd p={quick ? byId[quick] : null} onClose={() => setQuick(null)} />
         <AddedDrawer item={added} onClose={() => setAdded(null)} />
         <Toasts items={toasts} />
+        <AvisoMensajes tienda={A.nombre} />
         <FlyLayer ref={fly} />
       </div>
     </CatalogCtx.Provider>

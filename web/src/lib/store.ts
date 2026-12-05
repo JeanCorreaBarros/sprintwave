@@ -15,6 +15,7 @@ const PRODUCTOS = path.join(DATA_DIR, "productos-privado.json");
 export const DEFAULTS: Ajustes = {
   ...PRECIOS_DEFAULT,
   urlTienda: "",
+  autoEscaneo: 6,
   nombre: "LUXE STEP",
   eslogan: "Estilo. Comodidad. Entrega.",
   heroTitulo: "PISA\nCON ESTILO.",

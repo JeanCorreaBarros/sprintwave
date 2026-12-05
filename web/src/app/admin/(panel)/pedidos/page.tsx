@@ -1,8 +1,8 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Calculator, ExternalLink, Image as ImageIcon, RefreshCw, Search, Trash2 } from "lucide-react";
+import { BellOff, BellRing, Calculator, ExternalLink, Image as ImageIcon, Loader2, MessageCircle, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, costoPar, useAdmin } from "@/components/admin/AdminData";
 import { ImportPedido, type ResultadoImport } from "@/components/admin/ImportPedido";
 import { Btn, Card, inputCls, Page, Pill, Stat } from "@/components/admin/ui";
@@ -15,7 +15,11 @@ type Pedido = {
   id: string; fecha: string; estado: Estado; pares: number; total: number; ahorro: number; imagen: boolean; notaInterna?: string;
   items: { id: string; nombre: string; talla: string; qty: number; precio: number; imagen: string }[];
   cliente: { nombre: string; celular?: string; ciudad: string; direccion: string; nota: string };
+  mensajes?: Mensaje[]; leidoTienda?: number; notificaciones?: number;
 };
+type Mensaje = { de: "tienda" | "cliente"; texto: string; fecha: string };
+const sinLeer = (p: Pedido) => (p.mensajes || []).slice(p.leidoTienda || 0).filter((m) => m.de === "cliente").length;
+const CADA = 15; // segundos entre actualizaciones automáticas
 const ESTADOS: [Estado, string, string][] = [
   ["nuevo", "Nuevo", "bg-blue-100 text-blue-800"], ["confirmado", "Confirmado", "bg-violet-100 text-violet-800"],
   ["pagado", "Pagado", "bg-emerald-100 text-emerald-800"], ["enviado", "Enviado", "bg-amber-100 text-amber-800"],
@@ -31,8 +35,46 @@ export default function Pedidos() {
   const [borrar, setBorrar] = useState<Pedido | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
 
-  const cargar = useCallback(() => api<{ pedidos: Pedido[] }>("/api/admin/pedidos").then((r) => setLista(r.pedidos)).catch((e) => toast(e.message, "err")), [toast]);
-  useEffect(() => { cargar(); }, [cargar]);
+  const [hace, setHace] = useState(0);
+  const ultima = useRef(0);
+  const previo = useRef<Map<string, number> | null>(null);
+  const cargando = useRef(false);
+
+  // Trae los pedidos y avisa si llegó algo nuevo desde la última vez
+  const cargar = useCallback(async (silencioso = false) => {
+    if (cargando.current) return;
+    cargando.current = true;
+    try {
+      const r = await api<{ pedidos: Pedido[] }>("/api/admin/pedidos");
+      const antes = previo.current;
+      if (antes) {
+        const nuevosPed = r.pedidos.filter((p) => !antes.has(p.id));
+        const conMsg = r.pedidos.filter((p) => antes.has(p.id) && (p.mensajes || []).filter((m) => m.de === "cliente").length > antes.get(p.id)!);
+        if (nuevosPed.length) toast(nuevosPed.length === 1 ? `🛍️ Nuevo pedido #${nuevosPed[0].id}${nuevosPed[0].cliente.nombre ? " de " + nuevosPed[0].cliente.nombre : ""}` : `🛍️ ${nuevosPed.length} pedidos nuevos`);
+        if (conMsg.length) toast(`💬 Mensaje nuevo en el pedido #${conMsg[0].id}`);
+      }
+      previo.current = new Map(r.pedidos.map((p) => [p.id, (p.mensajes || []).filter((m) => m.de === "cliente").length]));
+      setLista(r.pedidos); ultima.current = Date.now(); setHace(0);
+    } catch (e) { if (!silencioso) toast((e as Error).message, "err"); }
+    finally { cargando.current = false; }
+  }, [toast]);
+
+  // Se actualiza sola cada 15 s (si la pestaña está visible) y al volver a la pestaña
+  useEffect(() => {
+    cargar();
+    const auto = setInterval(() => { if (document.visibilityState === "visible") cargar(true); }, CADA * 1000);
+    const reloj = setInterval(() => ultima.current && setHace(Math.round((Date.now() - ultima.current) / 1000)), 1000);
+    const vis = () => { if (document.visibilityState === "visible" && Date.now() - ultima.current > 5000) cargar(true); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { clearInterval(auto); clearInterval(reloj); document.removeEventListener("visibilitychange", vis); };
+  }, [cargar]);
+
+  // Al abrir un pedido con mensajes sin leer, quedan como leídos
+  useEffect(() => {
+    const p = lista?.find((x) => x.id === abierto);
+    if (p && sinLeer(p) > 0) patch(p.id, { leidoTienda: (p.mensajes || []).length, leido: true } as Partial<Pedido>);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierto, lista]);
 
   const byId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   /** Ganancia estimada: lo que paga el cliente − costo (con mayorista si el pedido llega al mínimo) */
@@ -51,10 +93,13 @@ export default function Pedidos() {
     (!q.trim() || `${p.id} ${p.cliente.nombre} ${p.cliente.celular || ""} ${p.cliente.ciudad} ${p.items.map((i) => i.nombre).join(" ")}`.toLowerCase().includes(q.toLowerCase())));
   const activos = (lista || []).filter((p) => p.estado !== "cancelado");
   const nuevos = (lista || []).filter((p) => p.estado === "nuevo").length;
+  const porLeer = (lista || []).reduce((s, p) => s + sinLeer(p), 0);
 
   const patch = async (id: string, body: Partial<Pedido>) => {
-    setLista((l) => l && l.map((p) => (p.id === id ? { ...p, ...body } : p)));
-    try { await api("/api/admin/pedidos", { id, ...body }, "PATCH"); } catch (e) { toast((e as Error).message, "err"); cargar(); }
+    const local = { ...body };
+    setLista((l) => l && l.map((p) => (p.id === id ? { ...p, ...local } : p)));
+    const { leidoTienda: _l, ...envio } = body; void _l;
+    try { await api("/api/admin/pedidos", { id, ...envio }, "PATCH"); } catch (e) { toast((e as Error).message, "err"); cargar(); }
   };
   const eliminar = async () => {
     if (!borrar) return;
@@ -69,9 +114,16 @@ export default function Pedidos() {
 
   return (
     <Page title="Pedidos" sub="Todos los pedidos que tus clientes envían desde el catálogo. Sube el comprobante que te llegó por WhatsApp y calcula tu ganancia al instante."
-      actions={<Btn variant="ghost" onClick={cargar}><RefreshCw size={16} />Actualizar</Btn>}>
+      actions={
+        <div className="flex items-center gap-3">
+          <span className="flex items-center gap-1.5 text-xs text-neutral-500" title={`Se actualiza sola cada ${CADA} segundos`}>
+            <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>
+            {lista === null ? "Cargando…" : hace < 3 ? "Actualizado ahora" : `Actualizado hace ${hace} s`}
+          </span>
+          <Btn variant="ghost" onClick={() => cargar()}><RefreshCw size={16} />Actualizar</Btn>
+        </div>}>
       <div className="mb-5 grid gap-3 sm:grid-cols-4">
-        <Stat label="Pedidos nuevos" value={nuevos} />
+        <Stat label={porLeer ? `Nuevos · 💬 ${porLeer} sin leer` : "Pedidos nuevos"} value={nuevos} />
         <Stat label="Pedidos activos" value={activos.length} />
         <Stat label="Ventas (activos)" value={money(activos.reduce((s, p) => s + p.total, 0))} />
         <Stat label="Ganancia estimada" value={money(activos.reduce((s, p) => s + ganancia(p), 0))} tone="green" />
@@ -106,7 +158,7 @@ export default function Pedidos() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {p.items.slice(0, 3).map((i, k) => <img key={k} src={i.imagen} alt="" className="size-11 rounded-xl border-2 border-white object-cover" />)}
                     </div>
-                    <div className="min-w-0"><b className="font-mono">#{p.id}</b> <span className="text-sm text-neutral-500">· {new Date(p.fecha).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}</span>
+                    <div className="min-w-0"><b className="font-mono">#{p.id}</b>{sinLeer(p) > 0 && <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 align-middle text-[11px] font-bold text-white"><MessageCircle size={11} />{sinLeer(p)}</span>} <span className="text-sm text-neutral-500">· {new Date(p.fecha).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}</span>
                       <p className="truncate text-sm">{p.cliente.nombre || "Cliente sin nombre"}{p.cliente.ciudad ? ` · ${p.cliente.ciudad}` : ""}</p></div>
                     <p className="truncate text-sm text-neutral-600">{p.pares} par{p.pares > 1 ? "es" : ""} · {p.items.map((i) => `${i.nombre} T${i.talla}`).join(", ")}</p>
                     <b>{money(p.total)}</b>
@@ -135,6 +187,7 @@ export default function Pedidos() {
                                   className="mt-1 inline-flex w-fit items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Escribirle por WhatsApp</a>
                               )}
                             </div>
+                            <ChatAdmin p={p} alEnviar={(np) => setLista((l) => l && l.map((x) => (x.id === np.id ? np : x)))} />
                             <textarea rows={2} defaultValue={p.notaInterna || ""} onBlur={(e) => e.target.value !== (p.notaInterna || "") && patch(p.id, { notaInterna: e.target.value })}
                               placeholder="Nota interna (solo tú la ves): guía de envío, pago recibido…" className={inputCls} />
                             <div className="flex flex-wrap gap-2">
@@ -164,5 +217,53 @@ export default function Pedidos() {
       <ConfirmDialog open={!!borrar} title={`¿Eliminar el pedido #${borrar?.id}?`} text="Se borra del historial junto con su comprobante. No se puede deshacer."
         confirmLabel="Sí, eliminar" danger onConfirm={eliminar} onCancel={() => setBorrar(null)} />
     </Page>
+  );
+}
+
+/** Conversación con el cliente dentro del pedido: lo que escribas le llega a su navegador */
+function ChatAdmin({ p, alEnviar }: { p: Pedido; alEnviar: (p: Pedido) => void }) {
+  const { toast } = useAdmin();
+  const [txt, setTxt] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const fin = useRef<HTMLDivElement>(null);
+  const mensajes = p.mensajes || [];
+  useEffect(() => { fin.current?.scrollIntoView({ block: "nearest" }); }, [mensajes.length]);
+  const enviar = async () => {
+    const texto = txt.trim(); if (!texto || enviando) return;
+    setEnviando(true);
+    try {
+      const r = await api<{ pedido: Pedido; notificados: number }>("/api/admin/pedidos/mensaje", { id: p.id, texto });
+      alEnviar(r.pedido); setTxt("");
+      toast(r.notificados ? "Enviado · le llegó la notificación 🔔" : "Enviado · lo verá cuando abra la tienda");
+    } catch (e) { toast((e as Error).message, "err"); }
+    setEnviando(false);
+  };
+  return (
+    <div className="grid gap-2 rounded-xl border border-neutral-200 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <b className="flex items-center gap-1.5 text-sm"><MessageCircle size={15} />Mensajes con el cliente</b>
+        <span className={`flex items-center gap-1 text-[11px] font-semibold ${p.notificaciones ? "text-emerald-600" : "text-neutral-400"}`}
+          title={p.notificaciones ? "Le llega una notificación al celular/PC cuando respondas" : "Verá tu respuesta como aviso la próxima vez que abra la tienda en el navegador donde pidió"}>
+          {p.notificaciones ? <><BellRing size={12} />Notificaciones activas</> : <><BellOff size={12} />Sin notificaciones</>}
+        </span>
+      </div>
+      {mensajes.length > 0 && (
+        <div className="grid max-h-64 gap-1.5 overflow-y-auto rounded-lg bg-neutral-50 p-2">
+          {mensajes.map((m, i) => (
+            <div key={i} className={`max-w-[85%] rounded-xl px-3 py-1.5 text-sm ${m.de === "tienda" ? "justify-self-end bg-neutral-900 text-white" : "justify-self-start border border-neutral-200 bg-white"}`}>
+              <p className="whitespace-pre-wrap break-words">{m.texto}</p>
+              <small className={`block text-[10px] ${m.de === "tienda" ? "text-white/60" : "text-neutral-400"}`}>{m.de === "tienda" ? "Tú" : "Cliente"} · {new Date(m.fecha).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small>
+            </div>
+          ))}
+          <div ref={fin} />
+        </div>
+      )}
+      <div className="flex items-end gap-2">
+        <textarea rows={1} value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={1000}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }}
+          placeholder="Responder al cliente (le llega a su navegador)…" className={inputCls + " min-h-[42px] flex-1 resize-none"} />
+        <Btn onClick={enviar} disabled={!txt.trim() || enviando}>{enviando ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}Enviar</Btn>
+      </div>
+    </div>
   );
 }
