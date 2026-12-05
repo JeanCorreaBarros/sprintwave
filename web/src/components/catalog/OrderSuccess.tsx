@@ -1,13 +1,14 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, BellRing, Download, ExternalLink, Loader2 } from "lucide-react";
+import { Bell, BellRing, Download, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { activarNotificaciones, esIOSsinInstalar, pushPermiso, pushSoportado } from "@/lib/misPedidos";
 import { money } from "@/lib/format";
 import { WhatsAppIcon } from "../ui/WhatsAppIcon";
+import { CajaPedido } from "./CajaPedido";
 
 export type OrderState =
-  | { fase: "creando" }
+  | { fase: "creando"; fotos?: string[] }
   | { fase: "listo"; clave: string; id: string; total: number; pares: number; unidades: string; img: string | null; waLink: string; url: string }
   | null;
 
@@ -20,11 +21,7 @@ export function OrderSuccess({ state, onSend, onClose }: { state: OrderState; on
           <motion.div className="relative flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-card shadow-2xl"
             initial={{ scale: 0.85, y: 40 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0 }} transition={{ type: "spring", damping: 24, stiffness: 300 }}>
             {state.fase === "creando" ? (
-              <div className="grid place-items-center gap-3 p-10 text-center">
-                <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1.2, ease: "linear" }}><Loader2 size={40} /></motion.div>
-                <p className="font-semibold">Preparando tu comprobante…</p>
-                <p className="text-sm text-muted">Estamos armando tu pedido con fotos y precios.</p>
-              </div>
+              <CajaPedido fotos={state.fotos || []} />
             ) : (
               <>
                 <div className="relative overflow-hidden bg-ink px-6 pb-5 pt-7 text-center text-white">

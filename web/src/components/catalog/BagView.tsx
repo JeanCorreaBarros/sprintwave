@@ -11,6 +11,7 @@ import { useCart } from "@/lib/cart";
 import { cmTxt, money, waUrl } from "@/lib/format";
 import { drawRecibo } from "@/lib/receiptCanvas";
 import { OrderSuccess, type OrderState } from "./OrderSuccess";
+import { DURACION_CAJA } from "./CajaPedido";
 import { ConfirmDialog } from "../ui/Modal";
 import { WhatsAppIcon } from "../ui/WhatsAppIcon";
 import { useCatalog } from "./context";
@@ -102,7 +103,9 @@ export function BagView() {
     }
     // Antes de enviar: "¿Seguro de tu talla?" (solo tenis, si está encendido en el panel)
     if (!tallaOk && catalogo.tipo === "tenis" && A.guiaTalla?.alerta) { setAlertaTalla(true); return; }
-    setOrderSt({ fase: "creando" });
+    // la caja se anima mientras el servidor crea el pedido (dura al menos lo que dura la animación)
+    const t0 = Date.now();
+    setOrderSt({ fase: "creando", fotos: lines.filter((l) => l.ok).flatMap((l) => Array(Math.min(l.qty, 3)).fill(l.p.imagenes[0] || "")).slice(0, 3) });
     try {
       // 1) El servidor crea el pedido y recalcula precios/stock
       const r = await fetch("/api/pedidos", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -135,6 +138,7 @@ ${catalogo.tipo === "tenis" ? "👟" : catalogo.icono} ${uni(ped.pares)} · *Tot
 Comprobante: ${url}
 
 ¿Me confirmas disponibilidad y forma de pago? 🙌`;
+      await new Promise((r) => setTimeout(r, Math.max(0, DURACION_CAJA - (Date.now() - t0))));
       setOrderSt({ fase: "listo", clave: j.clave, id: ped.id, total: ped.total, pares: ped.pares, unidades: uni(ped.pares), img, url, waLink: waUrl(A.whatsapp, msg) });
     } catch (e) {
       setOrderSt(null);
