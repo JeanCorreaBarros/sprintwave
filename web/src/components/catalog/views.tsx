@@ -10,6 +10,7 @@ import { Hero } from "./Hero";
 import { nuevaSlide, PORTADA_DEFAULT, type Slide } from "@/lib/portada";
 import { ProductCard } from "./ProductCard";
 import { ComoMedir, ejemploTabla } from "./ComoMedir";
+import { RedesSociales } from "./RedesSociales";
 import { tallaPara } from "@/lib/guiaTalla";
 
 const ICONS: Record<string, typeof Ruler> = { ruler: Ruler, camera: Camera, chat: MessageCircle, bag: ShoppingBag, home: HomeIcon };
@@ -85,6 +86,7 @@ export function HomeView() {
           );
         })}
       </div>
+      <RedesSociales />
     </div>
   );
 }

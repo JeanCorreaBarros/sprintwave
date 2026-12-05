@@ -6,8 +6,10 @@ import { api, useAdmin } from "@/components/admin/AdminData";
 import { Btn, Card, Field, inputCls, Page, Switch } from "@/components/admin/ui";
 import type { Beneficio, GuiaTalla } from "@/lib/types";
 import { GUIA_TALLA_DEFAULT } from "@/lib/guiaTalla";
+import { linkRed, REDES, type Redes } from "@/lib/redes";
+import { IconoRed } from "@/components/catalog/RedesSociales";
 
-type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; colorPrincipal: string; colorFondo: string; beneficios: Beneficio[]; guiaTalla: GuiaTalla };
+type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; beneficios: Beneficio[]; guiaTalla: GuiaTalla };
 const ICONOS = [["ruler", "📏 Regla"], ["camera", "📷 Cámara"], ["chat", "💬 Chat"], ["bag", "🛍️ Bolsa"], ["home", "🏠 Casa"]];
 
 export default function Negocio() {
@@ -16,7 +18,7 @@ export default function Negocio() {
   const [drag, setDrag] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla } });
+    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, redes: A.redes || {}, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla } });
   }, [A, f]);
   if (!A || !f) return null;
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
@@ -55,7 +57,6 @@ export default function Negocio() {
             <Field label="Eslogan"><input className={inputCls} value={f.eslogan} onChange={(e) => set({ eslogan: e.target.value })} /></Field>
             <Field label="WhatsApp" hint="aquí llegan los pedidos"><input className={inputCls} value={f.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} placeholder="573017940950" /></Field>
             <Field label="WhatsApp visible" hint="en imágenes"><input className={inputCls} value={f.whatsappVisible} onChange={(e) => set({ whatsappVisible: e.target.value })} /></Field>
-            <Field label="Instagram" hint="opcional"><input className={inputCls} value={f.instagram} onChange={(e) => set({ instagram: e.target.value })} placeholder="tuusuario" /></Field>
             <Field label="Título de portada" hint="Enter = salto de línea"><textarea rows={2} className={inputCls} value={f.heroTitulo} onChange={(e) => set({ heroTitulo: e.target.value })} /></Field>
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-5">
@@ -85,6 +86,26 @@ export default function Negocio() {
               </motion.div>
             ))}
           </AnimatePresence>
+        </div>
+      </Card>
+
+      <Card title="📲 Redes sociales" className="mt-5" right={<span className="text-xs text-neutral-500">Salen en “Síguenos” al final del inicio. Deja vacío lo que no uses.</span>}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {REDES.map((r) => {
+            const v = r.id === "instagram" ? f.instagram : f.redes[r.id] || "";
+            const ok = !v.trim() || !!linkRed(r.id, v);
+            return (
+              <label key={r.id} className="grid grid-cols-[40px_1fr] items-center gap-2.5">
+                <span className="grid size-10 place-items-center rounded-full text-white" style={{ background: r.color }}><IconoRed id={r.id} size={19} /></span>
+                <span className="grid gap-0.5">
+                  <span className="text-xs font-semibold text-neutral-600">{r.nombre}</span>
+                  <input className={`${inputCls} ${ok ? "" : "!border-red-400"}`} value={v} placeholder={`${r.id === "web" ? "" : "@"}${r.ejemplo} o el link`}
+                    onChange={(e) => r.id === "instagram" ? set({ instagram: e.target.value }) : set({ redes: { ...f.redes, [r.id]: e.target.value } })} />
+                  {!ok && <span className="text-[11px] text-red-600">Revisa el usuario o pega el link completo</span>}
+                </span>
+              </label>
+            );
+          })}
         </div>
       </Card>
 

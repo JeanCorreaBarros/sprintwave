@@ -4,11 +4,12 @@ import type { Ajustes } from "@/lib/types";
 import { limpiarPortada } from "@/lib/portada";
 import { limpiarGuiaTalla } from "@/lib/guiaTalla";
 import { limpiarGeneros } from "@/lib/genero";
+import { limpiarRedes } from "@/lib/redes";
 import { OPCIONES_AUTO } from "@/lib/autoScan";
 
 export const dynamic = "force-dynamic";
 
-const EDITABLE: (keyof Ajustes)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible", "instagram",
+const EDITABLE: (keyof Ajustes)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible", "instagram", "redes",
   "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "urlTienda", "descuentoMayorista",
   "minimoMayorista", "reglasPrecio", "preciosProducto", "politicaPromo", "redondeo", "costoEnvio", "cobroEnvio", "openaiKey", "openaiModeloImagen", "openaiModeloTexto", "portada", "autoEscaneo", "guiaTalla", "generos"];
 
@@ -24,6 +25,9 @@ export async function POST(req: Request) {
   for (const k of EDITABLE) if (k in body) patch[k] = body[k];
   if (patch.openaiKey === "" || patch.openaiKey == null) delete patch.openaiKey; // vacío = no cambiar
   if ("portada" in patch) patch.portada = limpiarPortada(patch.portada);
+  if ("redes" in patch) patch.redes = limpiarRedes(patch.redes);
+  // Instagram se guarda como usuario (sale como @usuario en recibos y promos), aunque peguen el link
+  if (typeof patch.instagram === "string") patch.instagram = patch.instagram.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0].replace(/[^\w.]/g, "").slice(0, 30);
   if ("generos" in patch) patch.generos = limpiarGeneros(patch.generos);
   if ("guiaTalla" in patch) patch.guiaTalla = limpiarGuiaTalla(patch.guiaTalla);
   if ("autoEscaneo" in patch) patch.autoEscaneo = OPCIONES_AUTO.includes(Number(patch.autoEscaneo)) ? Number(patch.autoEscaneo) : 6;

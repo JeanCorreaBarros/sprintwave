@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { pct } from "@/lib/format";
 import type { EstiloCatalogo, Producto } from "@/lib/types";
 import { useCatalog } from "./context";
+import { RedesSociales } from "./RedesSociales";
 import { countBrands, Head, Rail } from "./views";
 
 // Tres estilos de portada para los catálogos que no son tenis
@@ -107,6 +108,7 @@ export function HomeModa() {
           ))}
         </div>
       </>}
+      <RedesSociales />
     </div>
   );
 }

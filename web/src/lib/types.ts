@@ -33,6 +33,8 @@ export type AjustesPublicos = {
   whatsapp: string;
   whatsappVisible: string;
   instagram: string;
+  /** Facebook, TikTok, YouTube… (Instagram va en su campo de siempre) */
+  redes: import("./redes").Redes;
   logo: string;
   colorPrincipal: string;
   colorFondo: string;

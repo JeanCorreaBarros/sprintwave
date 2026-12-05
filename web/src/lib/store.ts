@@ -25,6 +25,7 @@ export const DEFAULTS: Ajustes = {
   whatsapp: "573017940950",
   whatsappVisible: "301 794 0950",
   instagram: "",
+  redes: {},
   logo: "",
   colorPrincipal: "#111111",
   colorFondo: "#f3f0ea",
@@ -48,7 +49,7 @@ export const DEFAULTS: Ajustes = {
 };
 
 const PUBLIC_KEYS: (keyof AjustesPublicos)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible",
-  "instagram", "logo", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla"];
+  "instagram", "redes", "logo", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla"];
 
 async function readJSON<T>(f: string, d: T): Promise<T> {
   try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return d; }
