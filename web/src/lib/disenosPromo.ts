@@ -102,7 +102,60 @@ function shade(hex: string, n: number) {
 }
 function claro(hex: string) { const v = parseInt(hex.slice(1), 16); return ((v >> 16) * 299 + ((v >> 8) & 255) * 587 + (v & 255) * 114) / 1000 > 150; }
 
-/** Precio + tallas + WhatsApp abajo (común a todos los diseños) */
+/** Tallas en fichitas blancas (se leen sobre cualquier fondo). Reparte en 1 o 2 filas y achica la letra si hace falta. */
+function chipsTallas(ctx: CanvasRenderingContext2D, tallas: string[], W: number, M: number, fondo: number, maxFilas: number) {
+  const { T } = fuentes();
+  const maxW = W - 2 * M, gap = 10;
+  const items = ["TALLAS", ...tallas];
+  let size = 32, filas: { t: string; w: number }[][] = [];
+  const medir = (sz: number) => {
+    const pad = Math.round(sz * 0.55);
+    const out: { t: string; w: number }[][] = [[]];
+    let ancho = 0;
+    for (const t of items) {
+      ctx.font = `${t === "TALLAS" ? 800 : 800} ${t === "TALLAS" ? Math.round(sz * 0.62) : sz}px ${T}`;
+      if (t === "TALLAS") ctx.letterSpacing = "3px";
+      const w = Math.max(ctx.measureText(t).width + pad * 2, sz * 1.9);
+      ctx.letterSpacing = "0px";
+      if (ancho && ancho + gap + w > maxW) { out.push([]); ancho = 0; }
+      out[out.length - 1].push({ t, w }); ancho += (ancho ? gap : 0) + w;
+    }
+    return out;
+  };
+  do { filas = medir(size); size -= 2; } while (filas.length > maxFilas && size >= 20);
+  size += 2;
+  // Filas parejas (ej. 6 y 6, no 10 y 2)
+  if (filas.length > 1) {
+    const todos = filas.flat(), por = Math.ceil(todos.length / filas.length);
+    const parejas = Array.from({ length: filas.length }, (_, i) => todos.slice(i * por, (i + 1) * por)).filter((x) => x.length);
+    if (parejas.every((fl) => fl.reduce((s, x) => s + x.w, 0) + gap * (fl.length - 1) <= maxW)) filas = parejas;
+  }
+  const h = Math.round(size * 1.75);
+  const alto = filas.length * h + (filas.length - 1) * gap;
+  let y = fondo - alto;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const fila of filas) {
+    const total = fila.reduce((s, x) => s + x.w, 0) + gap * (fila.length - 1);
+    let x = (W - total) / 2;
+    for (const { t, w } of fila) {
+      const etiqueta = t === "TALLAS";
+      ctx.save(); ctx.shadowColor = "rgba(0,0,0,.18)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+      ctx.fillStyle = etiqueta ? "#151515" : "#fff"; rr(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.restore();
+      if (!etiqueta) { ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = 2; rr(ctx, x, y, w, h, h / 2); ctx.stroke(); }
+      ctx.fillStyle = etiqueta ? "#fff" : "#151515";
+      ctx.font = `800 ${etiqueta ? Math.round(size * 0.62) : size}px ${T}`;
+      if (etiqueta) ctx.letterSpacing = "3px";
+      ctx.fillText(t, x + w / 2 + (etiqueta ? 1.5 : 0), y + h / 2 + 1);
+      ctx.letterSpacing = "0px";
+      x += w + gap;
+    }
+    y += h + gap;
+  }
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  return fondo - alto; // arriba de las tallas
+}
+
+/** Precio + tallas + WhatsApp abajo (común a todos los diseños). Devuelve dónde empieza el pie (para poner texto encima). */
 function pie(ctx: CanvasRenderingContext2D, p: Producto, A: AjustesPublicos, W: number, H: number, f: Formato, c: { fg: string; mut: string; pill: string; pillTxt: string; precio: string }) {
   const { D, T } = fuentes();
   const M = 70, alto = f === "story" ? 150 : 100;
@@ -111,8 +164,11 @@ function pie(ctx: CanvasRenderingContext2D, p: Producto, A: AjustesPublicos, W: 
   ctx.fillStyle = c.pill; rr(ctx, M, fy, W - 2 * M, 92, 46); ctx.fill();
   ctx.fillStyle = c.pillTxt; ctx.font = `800 38px ${T}`; ctx.textAlign = "center";
   ctx.fillText(`Pide por WhatsApp · ${A.whatsappVisible || A.whatsapp}`, W / 2, fy + 60);
+  // Tallas: en su propia franja, entre el precio y el botón de WhatsApp
+  const tallas = inStock(p).map((t) => t.talla);
+  const arriba = tallas.length && f !== "square" ? chipsTallas(ctx, tallas, W, M, fy - 22, f === "story" ? 2 : 1) : fy;
   // Precio
-  const py = fy - (f === "square" ? 34 : 50);
+  const py = arriba - (f === "square" ? 34 : 26);
   ctx.textAlign = "left"; ctx.fillStyle = c.precio; ctx.font = `900 ${f === "square" ? 70 : 84}px ${D}`;
   const pr = money(p.precio); ctx.fillText(pr, M, py);
   const pw = ctx.measureText(pr).width;
@@ -121,16 +177,8 @@ function pie(ctx: CanvasRenderingContext2D, p: Producto, A: AjustesPublicos, W: 
     const t = money(p.precioAntes); ctx.fillText(t, M + pw + 24, py - 6);
     ctx.fillRect(M + pw + 24, py - 19, ctx.measureText(t).width, 3);
   }
-  // Tallas
-  const tallas = inStock(p).map((t) => t.talla).slice(0, 10);
-  if (tallas.length && f !== "square") {
-    ctx.textAlign = "right"; ctx.fillStyle = c.mut; ctx.font = `700 24px ${T}`; ctx.letterSpacing = "3px";
-    ctx.fillText("TALLAS", W - M, py - 64); ctx.letterSpacing = "0px";
-    ctx.fillStyle = c.fg; ctx.font = `800 ${tallas.length > 6 ? 30 : 36}px ${T}`;
-    ctx.fillText(tallas.join(" · "), W - M, py - 14);
-  }
   ctx.textAlign = "left";
-  return py - (f === "square" ? 80 : 110); // dónde termina el espacio libre de arriba
+  return py - (f === "square" ? 70 : 84); // arriba del precio
 }
 
 export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesPublicos, o: OpcionesDiseno) {
@@ -181,8 +229,8 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
     flecha(ctx, W * 0.1, H * (story ? 0.15 : 0.12), W * 0.32, cy - H * 0.06, 60, a);
     flecha(ctx, W * 0.86, H * (story ? 0.17 : 0.14), W * 0.68, cy - H * 0.05, -70, "#fff");
     cinta(ctx, etiqueta, W / 2, H * (story ? 0.11 : 0.08), a, "#fff", D);
-    pie(ctx, p, A, W, H, o.formato, { fg: "#111", mut: "#666", pill: "#1fa855", pillTxt: "#fff", precio: a });
-    ctx.fillStyle = "#222"; ctx.font = `600 26px ${T}`; ctx.fillText(p.nombre.slice(0, 34), 70, H - (story ? 400 : sq ? 250 : 330));
+    const topPie = pie(ctx, p, A, W, H, o.formato, { fg: "#111", mut: "#666", pill: "#1fa855", pillTxt: "#fff", precio: a });
+    ctx.fillStyle = "#222"; ctx.font = `700 28px ${T}`; ctx.fillText(p.nombre.slice(0, 34), 70, topPie - 14);
     if (story) marcaTienda("#555", H - 22);
   }
 
