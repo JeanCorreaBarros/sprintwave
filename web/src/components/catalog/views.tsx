@@ -9,6 +9,8 @@ import { useCatalog } from "./context";
 import { Hero } from "./Hero";
 import { nuevaSlide, PORTADA_DEFAULT, type Slide } from "@/lib/portada";
 import { ProductCard } from "./ProductCard";
+import { ComoMedir, ejemploTabla } from "./ComoMedir";
+import { tallaPara } from "@/lib/guiaTalla";
 
 const ICONS: Record<string, typeof Ruler> = { ruler: Ruler, camera: Camera, chat: MessageCircle, bag: ShoppingBag, home: HomeIcon };
 
@@ -53,6 +55,7 @@ export function HomeView() {
       <Hero portada={A.portada || PORTADA_DEFAULT} fotos={fotos} onTallas={() => go("sizes")} onAccion={accion}
         base={nuevaSlide({ id: "base", titulo: A.heroTitulo, texto: A.eslogan, boton: "Ver colección", tallas: true })} />
 
+      {A.guiaTalla?.banner && <BannerTalla />}
       <Head title="Lo más nuevo" action="Ver todo →" onAction={() => go("shop")} />
       <Rail items={avail.slice(0, 12)} />
       {promo.length > 0 && <>
@@ -87,7 +90,8 @@ export function HomeView() {
 }
 
 // ---------- TIENDA ----------
-export type ShopFilters = { q: string; brand: string; cat: string; stock: boolean; promo: boolean; sort: string };
+export type ShopFilters = { q: string; brand: string; cat: string; gen: string; stock: boolean; promo: boolean; sort: string };
+const GENEROS: [string, string][] = [["mujer", "Mujer"], ["hombre", "Hombre"], ["unisex", "Unisex"]];
 export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFilters>) => void }) {
   const { productos, A, catalogo, uni } = useCatalog();
   const tenis = catalogo.tipo === "tenis";
@@ -97,6 +101,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
   const setMiTalla = useCart((s) => s.setMiTalla);
   const [limit, setLimit] = useState(24);
   const brands = useMemo(() => countBrands(productos.filter((p) => p.disponible)), [productos]);
+  const generos = useMemo(() => GENEROS.filter(([g]) => productos.some((p) => p.genero === g)), [productos]);
 
   const list = useMemo(() => {
     const words = norm(f.q).split(/\s+/).filter(Boolean);
@@ -105,6 +110,8 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
       if (f.promo && !p.precioAntes) return false;
       if (f.brand && p.marca !== f.brand) return false;
       if (f.cat && p.categoria !== f.cat) return false;
+      // Mujer y Hombre incluyen lo unisex; Unisex muestra solo lo unisex
+      if (f.gen && p.genero !== f.gen && !(f.gen !== "unisex" && p.genero === "unisex")) return false;
       if (miTalla && !p.tallas.some((t) => t.talla === miTalla && t.stock > 0)) return false;
       if (words.length) { const h = norm(`${p.nombre} ${p.marca} ${p.modelo} ${p.categoria || ""}`); if (!words.every((w) => h.includes(w))) return false; }
       return true;
@@ -139,6 +146,12 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
           <input id="buscar" type="search" value={f.q} onChange={(e) => { setF({ q: e.target.value }); setLimit(24); }}
             placeholder={tenis ? "Buscar referencia, marca, color…" : "Buscar producto, marca, color…"} className="h-11 flex-1 bg-transparent text-[15px] outline-none" />
         </label>
+        {(generos.length > 1 || (generos.length === 1 && generos[0][0] !== "unisex")) && (
+          <div className="no-scrollbar mb-1 flex gap-1.5 overflow-x-auto pb-1">
+            <Chip id="gen" on={!f.gen} onClick={() => setF({ gen: "" })}>Todos</Chip>
+            {generos.map(([g, t]) => <Chip id="gen" key={g} on={f.gen === g} onClick={() => { setF({ gen: f.gen === g ? "" : g }); setLimit(24); }}>{t}</Chip>)}
+          </div>
+        )}
         {cats.length > 0 && (
           <div className="no-scrollbar mb-1 flex gap-1.5 overflow-x-auto pb-1">
             <Chip id="cat" on={!f.cat} onClick={() => setF({ cat: "" })}>Todo</Chip>
@@ -190,47 +203,79 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
 }
 
 // ---------- TALLAS ----------
+/** Banner del inicio: "¿No sabes tu talla?" con la animación en pequeño */
+function BannerTalla() {
+  const { A, go } = useCatalog();
+  const g = A.guiaTalla, ej = ejemploTabla(A.tablaTallas);
+  return (
+    <motion.button onClick={() => go("sizes")} initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+      whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}
+      className="mt-6 grid w-full grid-cols-[1fr_auto] items-center gap-3 overflow-hidden rounded-3xl bg-ink p-4 text-left text-white md:p-5">
+      <span>
+        <span className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest"><Ruler size={13} />Guía de tallas</span>
+        <strong className="block font-display text-[20px] font-extrabold uppercase leading-tight md:text-2xl">{g.bannerTitulo}</strong>
+        {g.bannerTexto && <span className="mt-1 block text-[13px] text-white/75 md:text-sm">{g.bannerTexto}</span>}
+        <span className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-[13.5px] font-bold text-ink">Medir mi talla →</span>
+      </span>
+      <span className="block w-[130px] rounded-2xl bg-[#efe9df] p-1 md:w-[220px]"><ComoMedir mini pasos={g.pasos} cm={ej.cm} talla={ej.talla} /></span>
+    </motion.button>
+  );
+}
+
+/** Escribe tus cm y te dice tu talla. Reutilizado en la guía y en la alerta antes de pedir. */
+export function MedidorTalla({ onElegir, accion = "Ver tenis en mi talla →" }: { onElegir: (talla: string) => void; accion?: string }) {
+  const { A } = useCatalog();
+  const [cm, setCm] = useState("");
+  const val = parseFloat(cm.replace(",", "."));
+  const sug = tallaPara(A.tablaTallas, val);
+  return (
+    <div>
+      <div className="flex items-center gap-2.5">
+        <input type="number" inputMode="decimal" step="0.1" value={cm} onChange={(e) => setCm(e.target.value)} placeholder="¿Cuántos cm mide tu pie? Ej: 24.5"
+          className="h-13 min-w-0 flex-1 rounded-xl border-[1.5px] border-ink bg-card px-3.5 text-lg font-bold outline-none placeholder:text-[14px] placeholder:font-medium" />
+        <b>cm</b>
+      </div>
+      <AnimatePresence mode="wait">
+        {val > 0 && (
+          <motion.div key={sug ?? "none"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 text-[15px]">
+            {sug ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <span>Tu talla recomendada es</span>
+                <motion.b initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={{ type: "spring" }} className="grid size-12 place-items-center rounded-xl bg-ink text-xl text-white">{sug}</motion.b>
+                <button onClick={() => onElegir(sug)} className="font-semibold underline underline-offset-4">{accion}</button>
+              </div>
+            ) : "Esa medida está fuera de nuestra tabla. Escríbenos y te asesoramos."}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function SizesView() {
   const { A, go, toast } = useCatalog();
   const setMiTalla = useCart((s) => s.setMiTalla);
-  const [cm, setCm] = useState("");
-  const val = parseFloat(cm.replace(",", "."));
-  const sug = val ? A.tablaTallas.find(([, c]) => c >= val - 0.05)?.[0] ?? null : null;
+  const miTalla = useCart((s) => s.miTalla);
+  const g = A.guiaTalla, ej = ejemploTabla(A.tablaTallas);
   const vals = A.tablaTallas.map((r) => r[1]);
   const min = Math.min(...vals), max = Math.max(...vals);
   return (
     <div className="mx-auto max-w-xl">
-      <h2 className="mb-3.5 mt-5 font-display text-[21px] font-extrabold uppercase tracking-wide">Guía de tallas</h2>
+      <h2 className="mb-1 mt-5 font-display text-[21px] font-extrabold uppercase tracking-wide">Guía de tallas</h2>
+      <p className="mb-3.5 text-[13.5px] text-muted">Mide tu pie en 1 minuto. Solo necesitas una hoja, un lápiz y una regla.</p>
+      <ComoMedir pasos={g.pasos} cm={ej.cm} talla={ej.talla} className="mb-4" />
       <div className="rounded-2xl border border-line bg-card p-5">
         <ol className="mb-3.5 list-decimal pl-5 text-sm leading-relaxed">
-          <li>Pon tu pie descalzo sobre una hoja, contra la pared.</li>
-          <li>Marca la punta del dedo más largo y mide del talón a la marca.</li>
+          {g.pasos.map((x, i) => <li key={i}>{x}</li>)}
           <li>Escribe los centímetros y te decimos tu talla.</li>
         </ol>
-        <div className="flex items-center gap-2.5">
-          <input type="number" inputMode="decimal" step="0.1" value={cm} onChange={(e) => setCm(e.target.value)} placeholder="Ej: 24.5"
-            className="h-13 flex-1 rounded-xl border-[1.5px] border-ink px-3.5 text-xl font-bold outline-none" />
-          <b>cm</b>
-        </div>
-        <AnimatePresence mode="wait">
-          {val > 0 && (
-            <motion.div key={sug ?? "none"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 text-[15px]">
-              {sug ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <span>Tu talla recomendada es</span>
-                  <motion.b initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={{ type: "spring" }} className="grid size-12 place-items-center rounded-xl bg-ink text-xl text-white">{sug}</motion.b>
-                  <button onClick={() => { setMiTalla(sug); toast(`Talla ${sug} guardada ✔`); go("shop"); }} className="font-semibold underline underline-offset-4">Ver tenis en mi talla →</button>
-                </div>
-              ) : "Esa medida está fuera de nuestra tabla. Escríbenos y te asesoramos."}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <MedidorTalla onElegir={(t) => { setMiTalla(t); toast(`Talla ${t} guardada ✔`); go("shop"); }} />
       </div>
       <table className="my-4 w-full overflow-hidden rounded-2xl bg-card">
         <thead><tr className="bg-ink text-left text-[11.5px] uppercase tracking-wider text-white"><th className="p-3">Talla (COL)</th><th className="p-3">Plantilla</th><th /></tr></thead>
         <tbody>
           {A.tablaTallas.map(([t, c]) => (
-            <tr key={t} className={`border-b border-line font-semibold transition-colors ${t === sug ? "bg-[#fff1c9]" : ""}`}>
+            <tr key={t} className={`border-b border-line font-semibold transition-colors ${t === miTalla ? "bg-[#fff1c9]" : ""}`}>
               <td className="p-3">{t}</td><td className="p-3">{cmTxt(c)}</td>
               <td className="p-3 text-right"><motion.span className="inline-block h-1.5 rounded bg-ink" initial={{ width: 0 }} whileInView={{ width: 30 + ((c - min) / (max - min || 1)) * 70 }} viewport={{ once: true }} /></td>
             </tr>

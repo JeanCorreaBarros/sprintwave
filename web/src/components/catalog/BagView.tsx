@@ -12,6 +12,7 @@ import { WhatsAppIcon } from "../ui/WhatsAppIcon";
 import { useCatalog } from "./context";
 import { activarNotificaciones, guardarMiPedido, pushPermiso } from "@/lib/misPedidos";
 import { ProductCard } from "./ProductCard";
+import { AlertaTalla } from "./AlertaTalla";
 
 /** Número que "corre" hasta el valor nuevo */
 export function Ticker({ value, className }: { value: number; className?: string }) {
@@ -56,7 +57,8 @@ export function BagView() {
   const upsellSize = lines[0]?.talla || miTalla;
 
   const [orderSt, setOrderSt] = useState<OrderState>(null);
-  const order = async () => {
+  const [alertaTalla, setAlertaTalla] = useState(false);
+  const order = async (tallaOk = false) => {
     if (!lines.some((l) => l.ok)) return toast("No hay productos disponibles en tu pedido");
     if (faltan) {
       // Datos obligatorios: muestra qué falta, sacude el formulario y lleva al primer campo
@@ -68,6 +70,8 @@ export function BagView() {
       setTimeout(() => (form.current?.querySelector(`[name="${primero}"]`) as HTMLInputElement | null)?.focus({ preventScroll: true }), 350);
       return;
     }
+    // Antes de enviar: "¿Seguro de tu talla?" (solo tenis, si está encendido en el panel)
+    if (!tallaOk && catalogo.tipo === "tenis" && A.guiaTalla?.alerta) { setAlertaTalla(true); return; }
     setOrderSt({ fase: "creando" });
     try {
       // 1) El servidor crea el pedido y recalcula precios/stock
@@ -210,7 +214,7 @@ Comprobante: ${url}
               </div>
             </div>
 
-            <motion.button onClick={order} whileTap={{ scale: 0.97 }} whileHover={{ scale: 1.01 }}
+            <motion.button onClick={() => order()} whileTap={{ scale: 0.97 }} whileHover={{ scale: 1.01 }}
               className="relative flex h-[58px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-wa text-[15.5px] font-semibold text-white shadow-[0_8px_22px_rgba(31,168,85,.35)]">
               <motion.span className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent"
                 animate={{ x: ["-150%", "350%"] }} transition={{ repeat: Infinity, duration: 2.4, ease: "easeInOut", repeatDelay: 1 }} />
@@ -233,6 +237,8 @@ Comprobante: ${url}
         </>
       )}
 
+      <AlertaTalla open={alertaTalla} lineas={lines.filter((l) => l.ok)} onClose={() => setAlertaTalla(false)}
+        onConfirmar={() => { setAlertaTalla(false); order(true); }} />
       <OrderSuccess state={orderSt} onSend={sendOrder} onClose={() => setOrderSt(null)} />
       <ConfirmDialog open={confirm} danger title="¿Vaciar el pedido?" text={`Se quitarán ${uni(n)} de tu pedido.`} confirmLabel="Sí, vaciar"
         onCancel={() => setConfirm(false)} onConfirm={() => { clear(); setConfirm(false); toast("Pedido vaciado"); }} />

@@ -82,6 +82,7 @@ export function aPublico(p: ProductoManual): Producto {
     id: p.id, nombre: p.nombre, marca: p.marca || "", modelo: p.categoria, categoria: p.categoria, descripcion: p.descripcion,
     precio: p.precio, precioAntes: p.precioAntes, tallas, imagenes: p.imagenes,
     disponible: tallas.some((t) => t.stock > 0),
+    ...(p.genero ? { genero: p.genero } : {}),
   };
 }
 

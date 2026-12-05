@@ -3,6 +3,7 @@ import path from "node:path";
 import { requireCatalogo } from "@/lib/guard";
 import { CAT_IMG_DIR, getCatalogo, getProductosManual, nuevoIdProducto, saveProductosManual } from "@/lib/catalogos";
 import type { ProductoManual } from "@/lib/types";
+import { GENEROS } from "@/lib/genero";
 
 export const dynamic = "force-dynamic";
 type Ctx = RouteContext<"/api/admin/catalogos/[id]/productos">;
@@ -46,6 +47,7 @@ export async function POST(req: Request, ctx: Ctx) {
     nombre, marca: txt(b.marca, 40), categoria: txt(b.categoria, 30), descripcion: txt(b.descripcion, 1500),
     precio, precioAntes: antes > precio ? antes : null,
     tallas, imagenes, activo: b.activo !== false,
+    ...(GENEROS.includes(b.genero) ? { genero: b.genero } : {}),
     creado: prev?.creado || ahora, actualizado: ahora, autor: prev?.autor || a.s.usuario,
   };
   await saveProductosManual(a.cat.id, prev ? l.map((x) => (x.id === p.id ? p : x)) : [p, ...l]);

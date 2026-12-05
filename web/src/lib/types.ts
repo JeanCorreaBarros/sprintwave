@@ -16,7 +16,10 @@ export type Producto = {
   imagenes: string[]; // rutas públicas: /media/img/xxx.webp
   /** solo en catálogos manuales (ropa, gorras…) */
   categoria?: string;
+  /** para el filtro Mujer / Hombre / Unisex */
+  genero?: Genero;
 };
+export type Genero = "mujer" | "hombre" | "unisex";
 
 /** Solo servidor / panel: incluye el link del proveedor */
 export type ProductoPrivado = Producto & { url: string };
@@ -37,6 +40,17 @@ export type AjustesPublicos = {
   beneficios: Beneficio[];
   tablaTallas: [string, number][];
   portada: Portada;
+  guiaTalla: GuiaTalla;
+};
+
+/** Ayuda para elegir la talla: animación, banner en el inicio y alerta antes de enviar el pedido */
+export type GuiaTalla = {
+  pasos: string[];        // los pasos que se animan (hoja, talón, marca, medir)
+  banner: boolean;        // banner "¿Cuál es tu talla?" en el inicio
+  bannerTitulo: string;
+  bannerTexto: string;
+  alerta: boolean;        // preguntar "¿Seguro de tu talla?" antes de enviar el pedido
+  alertaTexto: string;
 };
 
 export type Ajustes = AjustesPublicos & ConfigPrecios & {
@@ -51,6 +65,8 @@ export type Ajustes = AjustesPublicos & ConfigPrecios & {
   ultimoEscaneo?: ResumenEscaneo | null;
   /** horas entre escaneos automáticos (0 = apagado) */
   autoEscaneo: number;
+  /** género elegido a mano por producto (si no, se calcula solo) */
+  generos: Record<string, Genero>;
 };
 
 export type ResumenEscaneo = { total: number; conStock: number; enPromo: number; fotosBorradas: number; fecha: string };
@@ -97,6 +113,7 @@ export type ProductoManual = {
   precioAntes: number | null;
   tallas: { talla: string; stock: number }[];
   imagenes: string[];      // /media/cat/<catalogo>/xxx.webp
+  genero?: Genero;
   activo: boolean;
   creado: string;
   actualizado: string;

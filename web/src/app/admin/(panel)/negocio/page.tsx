@@ -3,10 +3,11 @@ import { AnimatePresence, motion } from "motion/react";
 import { Plus, Save, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, useAdmin } from "@/components/admin/AdminData";
-import { Btn, Card, Field, inputCls, Page } from "@/components/admin/ui";
-import type { Beneficio } from "@/lib/types";
+import { Btn, Card, Field, inputCls, Page, Switch } from "@/components/admin/ui";
+import type { Beneficio, GuiaTalla } from "@/lib/types";
+import { GUIA_TALLA_DEFAULT } from "@/lib/guiaTalla";
 
-type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; colorPrincipal: string; colorFondo: string; beneficios: Beneficio[] };
+type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; colorPrincipal: string; colorFondo: string; beneficios: Beneficio[]; guiaTalla: GuiaTalla };
 const ICONOS = [["ruler", "📏 Regla"], ["camera", "📷 Cámara"], ["chat", "💬 Chat"], ["bag", "🛍️ Bolsa"], ["home", "🏠 Casa"]];
 
 export default function Negocio() {
@@ -15,7 +16,7 @@ export default function Negocio() {
   const [drag, setDrag] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, beneficios: A.beneficios });
+    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla } });
   }, [A, f]);
   if (!A || !f) return null;
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
@@ -84,6 +85,29 @@ export default function Negocio() {
               </motion.div>
             ))}
           </AnimatePresence>
+        </div>
+      </Card>
+
+      <Card title="📏 Ayuda para elegir la talla (tenis)" className="mt-5">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid content-start gap-3">
+            <Switch on={f.guiaTalla.banner} onChange={(v) => set({ guiaTalla: { ...f.guiaTalla, banner: v } })} label="Banner “¿No sabes tu talla?” en el inicio" />
+            {f.guiaTalla.banner && <>
+              <Field label="Título del banner"><input className={inputCls} value={f.guiaTalla.bannerTitulo} maxLength={50} onChange={(e) => set({ guiaTalla: { ...f.guiaTalla, bannerTitulo: e.target.value } })} /></Field>
+              <Field label="Texto del banner"><input className={inputCls} value={f.guiaTalla.bannerTexto} maxLength={140} onChange={(e) => set({ guiaTalla: { ...f.guiaTalla, bannerTexto: e.target.value } })} /></Field>
+            </>}
+            <div className="mt-2"><Switch on={f.guiaTalla.alerta} onChange={(v) => set({ guiaTalla: { ...f.guiaTalla, alerta: v } })} label="Preguntar “¿Seguro de tu talla?” antes de enviar el pedido" /></div>
+            {f.guiaTalla.alerta && <Field label="Texto de la alerta"><textarea rows={2} className={inputCls} value={f.guiaTalla.alertaTexto} maxLength={160} onChange={(e) => set({ guiaTalla: { ...f.guiaTalla, alertaTexto: e.target.value } })} /></Field>}
+          </div>
+          <div className="grid content-start gap-2">
+            <b className="text-sm">Pasos de la animación</b>
+            <span className="-mt-1 text-xs text-neutral-500">Se muestran en la guía de tallas mientras se anima cada paso.</span>
+            {f.guiaTalla.pasos.map((x, i) => (
+              <label key={i} className="flex items-center gap-2"><span className="grid size-7 flex-none place-items-center rounded-full bg-neutral-900 text-xs font-bold text-white">{i + 1}</span>
+                <input className={inputCls} value={x} maxLength={90} onChange={(e) => set({ guiaTalla: { ...f.guiaTalla, pasos: f.guiaTalla.pasos.map((y, k) => (k === i ? e.target.value : y)) } })} /></label>
+            ))}
+            <button onClick={() => set({ guiaTalla: { ...f.guiaTalla, pasos: GUIA_TALLA_DEFAULT.pasos } })} className="justify-self-start text-xs font-semibold text-neutral-500 underline">Restaurar pasos originales</button>
+          </div>
         </div>
       </Card>
     </Page>

@@ -286,6 +286,14 @@ function EditorProducto({ form, cat, marcas, onClose, onGuardar }: { form: Form 
             )}
           </Field>
         </div>
+        <Field label="Para" hint="(filtro Mujer / Hombre / Unisex de la tienda)">
+          <div className="flex flex-wrap gap-1.5">
+            {([["", "Sin indicar"], ["mujer", "Mujer"], ["hombre", "Hombre"], ["unisex", "Unisex"]] as const).map(([v, t]) => (
+              <button key={v} type="button" onClick={() => set({ genero: v || undefined })}
+                className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold ${(f.genero || "") === v ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200"}`}>{t}</button>
+            ))}
+          </div>
+        </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Precio"><input inputMode="numeric" value={f.precio ? money(f.precio) : ""} onChange={(e) => set({ precio: Number(e.target.value.replace(/\D/g, "")) || 0 })} placeholder="$ 120.000" className={inputCls + " font-bold"} /></Field>
           <Field label="Precio antes" hint="(opcional, para promo)"><input inputMode="numeric" value={f.precioAntes ? money(f.precioAntes) : ""} onChange={(e) => set({ precioAntes: Number(e.target.value.replace(/\D/g, "")) || null })} placeholder="$ 150.000" className={inputCls} /></Field>

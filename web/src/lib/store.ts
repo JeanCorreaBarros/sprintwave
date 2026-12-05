@@ -3,6 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Ajustes, AjustesPublicos, Producto, ProductoPrivado } from "./types";
 import { PORTADA_DEFAULT } from "./portada";
+import { GUIA_TALLA_DEFAULT } from "./guiaTalla";
+import { generoAuto } from "./genero";
 import { aplicarPrecios, PRECIOS_DEFAULT } from "./pricing";
 
 /** Carpeta de datos: en Docker es /app/data (volumen); en desarrollo, ../data */
@@ -41,17 +43,20 @@ export const DEFAULTS: Ajustes = {
   ],
   tablaTallas: [["33", 22.5], ["34", 23], ["35", 23.5], ["36", 24], ["37", 24.5], ["38", 25],
     ["39", 26], ["40", 26.5], ["41", 27.5], ["42", 28.5], ["43", 29.5]],
+  guiaTalla: GUIA_TALLA_DEFAULT,
+  generos: {},
 };
 
 const PUBLIC_KEYS: (keyof AjustesPublicos)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible",
-  "instagram", "logo", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada"];
+  "instagram", "logo", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla"];
 
 async function readJSON<T>(f: string, d: T): Promise<T> {
   try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return d; }
 }
 
 export async function getAjustes(): Promise<Ajustes> {
-  return { ...DEFAULTS, ...(await readJSON<Partial<Ajustes>>(AJUSTES, {})) };
+  const a = { ...DEFAULTS, ...(await readJSON<Partial<Ajustes>>(AJUSTES, {})) };
+  return { ...a, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...a.guiaTalla } };
 }
 export async function saveAjustes(patch: Partial<Ajustes>): Promise<Ajustes> {
   const a = { ...(await getAjustes()), ...patch };
@@ -94,7 +99,7 @@ export async function getCatalogoPublico(): Promise<{ ajustes: AjustesPublicos; 
   const productos = d.productos.filter((p) => !ocultos.has(p.id)).map(({ url: _url, ...p }) => {
     // Tus precios de venta; el desglose (costo de tienda) NO sale al navegador
     const { desglose: _d, ...conPrecio } = aplicarPrecios(p, a);
-    return conPrecio;
+    return { ...conPrecio, genero: a.generos?.[p.id] || generoAuto(p) };
   });
   return { ajustes: ajustesPublicos(a), productos, actualizado: d.actualizado };
 }

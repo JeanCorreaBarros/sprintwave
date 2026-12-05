@@ -32,7 +32,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
   const [quick, setQuick] = useState<string | null>(null);
   const [added, setAdded] = useState<{ id: string; talla: string; k: number } | null>(null);
   const [toasts, setToasts] = useState<{ k: number; msg: string }[]>([]);
-  const [f, setFState] = useState<ShopFilters>({ q: "", brand: "", cat: "", stock: true, promo: false, sort: "new" });
+  const [f, setFState] = useState<ShopFilters>({ q: "", brand: "", cat: "", gen: "", stock: true, promo: false, sort: "new" });
   const fly = useRef<FlyHandle>(null);
   const add = useCart((s) => s.add);
   const doBump = useCart((s) => s.doBump);
