@@ -11,8 +11,9 @@ import { Etiquetas } from "@/components/admin/Etiquetas";
 import { ACCIONES, MASCOTA_DEFAULT, OPC_CADA, type AccionMascota, type Mascota } from "@/lib/mascota";
 import { linkRed, REDES, type Redes } from "@/lib/redes";
 import { IconoRed } from "@/components/catalog/RedesSociales";
+import { DIAS, estimarEntrega, POLITICAS_DEFAULT, type Politicas } from "@/lib/politicas";
 
-type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; logoTam: number; beneficios: Beneficio[]; guiaTalla: GuiaTalla; mascota: Mascota; seo: Seo };
+type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; logoTam: number; beneficios: Beneficio[]; guiaTalla: GuiaTalla; mascota: Mascota; seo: Seo; politicas: Politicas };
 const ICONOS = [["ruler", "📏 Regla"], ["camera", "📷 Cámara"], ["chat", "💬 Chat"], ["bag", "🛍️ Bolsa"], ["home", "🏠 Casa"]];
 
 export default function Negocio() {
@@ -21,13 +22,16 @@ export default function Negocio() {
   const [drag, setDrag] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, redes: A.redes || {}, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, logoTam: A.logoTam || 48, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...A.mascota }, seo: { ...SEO_DEFAULT, ...A.seo } });
+    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, redes: A.redes || {}, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, logoTam: A.logoTam || 48, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...A.mascota }, seo: { ...SEO_DEFAULT, ...A.seo }, politicas: { ...POLITICAS_DEFAULT, ...A.politicas } });
   }, [A, f]);
   if (!A || !f) return null;
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
 
   const setS = (p: Partial<Seo>) => set({ seo: { ...f.seo, ...p } });
   const prev = { ...A, nombre: f.nombre, whatsappVisible: f.whatsappVisible, seo: f.seo };
+  const setP = (p: Partial<Politicas>) => set({ politicas: { ...f.politicas, ...p } });
+  const est = estimarEntrega(f.politicas);
+  const dia = (d: Date) => d.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
   const setM = (p: Partial<Mascota>) => set({ mascota: { ...f.mascota, ...p } });
   const subirMascota = async (fl?: File | null) => {
     if (!fl) return;
@@ -146,6 +150,46 @@ export default function Negocio() {
               Para salir primero: 1) registra tu tienda en <b>Google Search Console</b> y envía <code>/sitemap.xml</code>; 2) crea tu <b>Perfil de Empresa en Google</b> (Maps) en tu ciudad con este link; 3) pon el link de la tienda en tu Instagram y TikTok; 4) pide reseñas en Google a tus clientes.
             </p>
           </div>
+        </div>
+      </Card>
+
+      <Card title="📜 Políticas y condiciones" className="mt-5" right={<div className="flex items-center gap-3">
+        {f.politicas.activo && <a href="/politicas" target="_blank" className="text-xs font-semibold underline">Ver página</a>}
+        <Switch on={f.politicas.activo} onChange={(v) => setP({ activo: v })} label={f.politicas.activo ? "Visible" : "Oculta"} />
+      </div>}>
+        <p className="mb-3 text-[12.5px] text-neutral-500">Sale en <b>/politicas</b>, al final del inicio y debajo del botón de pedir. En los textos puedes usar <code>{"{dia}"}</code>, <code>{"{min}"}</code>, <code>{"{max}"}</code> y <code>{"{tienda}"}</code>.</p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Día en que se realizan los pedidos">
+            <select className={inputCls} value={f.politicas.diaPedidos} onChange={(e) => setP({ diaPedidos: +e.target.value })}>
+              {DIAS.map((d, i) => <option key={d} value={i}>{d[0].toUpperCase() + d.slice(1)}</option>)}
+            </select>
+          </Field>
+          <Field label="Entrega: desde (días hábiles)"><input type="number" min={1} max={30} className={inputCls} value={f.politicas.diasMin} onChange={(e) => setP({ diasMin: +e.target.value })} /></Field>
+          <Field label="Hasta (días hábiles)"><input type="number" min={1} max={30} className={inputCls} value={f.politicas.diasMax} onChange={(e) => setP({ diasMax: +e.target.value })} /></Field>
+          <Field label="Última actualización"><input className={inputCls} placeholder="ej. diciembre 2026" value={f.politicas.actualizado} onChange={(e) => setP({ actualizado: e.target.value })} /></Field>
+        </div>
+        <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-[12.5px] text-emerald-800">Ejemplo: si un cliente confirma hoy, el pedido se realiza el <b>{dia(est.pedido)}</b> y llega entre el <b>{dia(est.desde)}</b> y el <b>{dia(est.hasta)}</b>.</p>
+        <div className="mt-4 grid gap-2.5">
+          {f.politicas.secciones.map((s, k) => {
+            const setS2 = (p: Partial<typeof s>) => setP({ secciones: f.politicas.secciones.map((x, j) => (j === k ? { ...x, ...p } : x)) });
+            return (
+              <details key={s.id + k} className="rounded-xl border border-neutral-200 bg-white p-3">
+                <summary className="cursor-pointer text-sm font-semibold">{s.icono} {s.titulo || "(sin título)"}</summary>
+                <div className="mt-3 grid gap-2">
+                  <div className="flex gap-2">
+                    <input className={`${inputCls} !w-16 text-center`} value={s.icono} onChange={(e) => setS2({ icono: e.target.value })} aria-label="Ícono" />
+                    <input className={inputCls} value={s.titulo} onChange={(e) => setS2({ titulo: e.target.value })} placeholder="Título" />
+                    <button onClick={() => setP({ secciones: f.politicas.secciones.filter((_, j) => j !== k) })} aria-label="Quitar sección" className="rounded-xl px-2 text-red-600 hover:bg-red-50"><Trash2 size={16} /></button>
+                  </div>
+                  <textarea rows={6} className={inputCls} value={s.texto} onChange={(e) => setS2({ texto: e.target.value })} />
+                </div>
+              </details>
+            );
+          })}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Btn variant="ghost" onClick={() => setP({ secciones: [...f.politicas.secciones, { id: "s" + Date.now().toString(36), icono: "📄", titulo: "Nueva sección", texto: "" }] })}><Plus size={15} />Agregar sección</Btn>
+          <Btn variant="ghost" onClick={() => { if (confirm("¿Volver a los textos originales de las políticas?")) setP({ secciones: POLITICAS_DEFAULT.secciones }); }}>Restaurar textos originales</Btn>
         </div>
       </Card>
 

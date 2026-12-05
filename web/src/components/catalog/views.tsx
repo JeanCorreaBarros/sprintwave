@@ -11,6 +11,7 @@ import { nuevaSlide, PORTADA_DEFAULT, type Slide } from "@/lib/portada";
 import { ProductCard } from "./ProductCard";
 import { ComoMedir, ejemploTabla } from "./ComoMedir";
 import { RedesSociales } from "./RedesSociales";
+import { PieTienda } from "./LinkPoliticas";
 import { tallaPara } from "@/lib/guiaTalla";
 import { slugCiudad, unirCiudades } from "@/lib/seo";
 
@@ -91,6 +92,7 @@ export function HomeView() {
       </div>
       <TextoSeo />
       <RedesSociales />
+      <PieTienda />
     </div>
   );
 }

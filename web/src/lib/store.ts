@@ -7,6 +7,7 @@ import { GUIA_TALLA_DEFAULT } from "./guiaTalla";
 import { generoAuto } from "./genero";
 import { MASCOTA_DEFAULT } from "./mascota";
 import { SEO_DEFAULT } from "./seo";
+import { POLITICAS_DEFAULT } from "./politicas";
 import { aplicarPrecios, PRECIOS_DEFAULT } from "./pricing";
 
 /** Carpeta de datos: en Docker es /app/data (volumen); en desarrollo, ../data */
@@ -30,6 +31,7 @@ export const DEFAULTS: Ajustes = {
   redes: {},
   logo: "",
   logoTam: 48,
+  politicas: POLITICAS_DEFAULT,
   colorPrincipal: "#111111",
   colorFondo: "#f3f0ea",
   descuentoMayorista: 15,
@@ -54,7 +56,7 @@ export const DEFAULTS: Ajustes = {
 };
 
 const PUBLIC_KEYS: (keyof AjustesPublicos)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible",
-  "instagram", "redes", "logo", "logoTam", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla", "mascota", "seo"];
+  "instagram", "redes", "logo", "logoTam", "politicas", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla", "mascota", "seo"];
 
 async function readJSON<T>(f: string, d: T): Promise<T> {
   try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return d; }
@@ -62,7 +64,7 @@ async function readJSON<T>(f: string, d: T): Promise<T> {
 
 export async function getAjustes(): Promise<Ajustes> {
   const a = { ...DEFAULTS, ...(await readJSON<Partial<Ajustes>>(AJUSTES, {})) };
-  return { ...a, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...a.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...a.mascota }, seo: { ...SEO_DEFAULT, ...a.seo } };
+  return { ...a, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...a.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...a.mascota }, seo: { ...SEO_DEFAULT, ...a.seo }, politicas: { ...POLITICAS_DEFAULT, ...a.politicas } };
 }
 export async function saveAjustes(patch: Partial<Ajustes>): Promise<Ajustes> {
   const a = { ...(await getAjustes()), ...patch };

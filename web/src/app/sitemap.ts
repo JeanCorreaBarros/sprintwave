@@ -19,5 +19,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const p of t.productos.filter((x) => x.disponible))
       out.push({ url: `${url}${base}/p/${encodeURIComponent(p.id)}`, lastModified: ahora, changeFrequency: "weekly", priority: 0.7, images: p.imagenes.slice(0, 1).map((i) => new URL(i, url).href) });
   }
+  out.push({ url: `${url}/politicas`, lastModified: ahora, changeFrequency: "monthly", priority: 0.4 });
   return out;
 }

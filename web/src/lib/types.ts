@@ -38,6 +38,7 @@ export type AjustesPublicos = {
   logo: string;
   /** alto del logo en la barra de la tienda, en px */
   logoTam?: number;
+  politicas?: import("./politicas").Politicas;
   colorPrincipal: string;
   colorFondo: string;
   ocultos: string[];

@@ -1,5 +1,6 @@
 "use client";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
+import { AvisoPoliticas } from "./LinkPoliticas";
 import { AlertCircle, Check, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAMPOS, celularVisible, validarCliente, type CampoCliente } from "@/lib/cliente";
@@ -220,6 +221,7 @@ Comprobante: ${url}
                 animate={{ x: ["-150%", "350%"] }} transition={{ repeat: Infinity, duration: 2.4, ease: "easeInOut", repeatDelay: 1 }} />
               <WhatsAppIcon /> Solicitar pedido por WhatsApp
             </motion.button>
+            <AvisoPoliticas />
             <button onClick={() => setConfirm(true)} className="justify-self-center text-sm text-muted underline underline-offset-4">Vaciar pedido</button>
           </motion.div>
         </>
