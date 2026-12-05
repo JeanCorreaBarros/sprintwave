@@ -151,7 +151,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
 
         <EfectosTemporada v={temporada} />
         <BagBar hidden={view === "bag" || !!added} />
-        <Mascota key={pid || "tienda"} oculto={(view === "bag" && !pid) || !!quick || !!added} producto={pid ? byId[pid] : undefined} />
+        <Mascota key={pid || view} vista={pid ? `p:${pid}` : view} oculto={(view === "bag" && !pid) || !!quick || !!added} producto={pid ? byId[pid] : undefined} />
         <ProductSheet p={pid ? byId[pid] : null} onClose={closeProduct} />
         <QuickAdd p={quick ? byId[quick] : null} onClose={() => setQuick(null)} />
         <AddedDrawer item={added} onClose={() => setAdded(null)} />

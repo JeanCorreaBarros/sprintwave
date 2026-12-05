@@ -11,9 +11,13 @@ type Msg = { texto: string; accion: AccionMascota | "relacionados" | "wa-product
 import { useCatalog } from "./context";
 
 const CLAVE = "mascota-oculta";
+/** primer mensaje de cada vista: espera 1 minuto para no saturar al cliente apenas entra */
+const ESPERA_PRIMERO = 60_000;
+/** vista donde el cliente cerró la burbuja: ahí ya no se le habla hasta que cambie de vista */
+let calladoEn: string | null = null;
 
 /** Personaje animado abajo en la tienda que le habla al cliente: bienvenida, promos, tallas, WhatsApp */
-export function Mascota({ oculto, producto }: { oculto: boolean; producto?: Producto }) {
+export function Mascota({ oculto, producto, vista }: { oculto: boolean; producto?: Producto; vista: string }) {
   const { A, productos, go, catalogo, productLink } = useCatalog();
   const m = { ...MASCOTA_DEFAULT, ...A.mascota };
   const enBolsa = useCart((s) => s.items.length);
@@ -54,6 +58,10 @@ export function Mascota({ oculto, producto }: { oculto: boolean; producto?: Prod
     }).map((x) => ({ ...x, texto: x.texto.replace(/\{(\w+)\}/g, (t, k) => vars[k] ?? t) }));
   }, [m.mensajes, productos, A.nombre, A.whatsapp, catalogo]);
 
+  // entró a otra vista: vuelve a poder hablar
+  if (calladoEn !== null && calladoEn !== vista) calladoEn = null;
+  const callado = calladoEn === vista;
+
   useEffect(() => {
     try { setMini(sessionStorage.getItem(CLAVE) === "1"); } catch {}
     const t = setTimeout(() => setListo(true), 1200);
@@ -67,16 +75,16 @@ export function Mascota({ oculto, producto }: { oculto: boolean; producto?: Prod
   };
 
   useEffect(() => {
-    if (!m.activo || !listo || mini || oculto || !mensajes.length) return;
+    if (!m.activo || !listo || mini || oculto || callado || !mensajes.length) return;
     const primera = i < 0;
     const t = setTimeout(() => {
       if (document.visibilityState !== "visible") return setToque((x) => x + 1);
       mostrar(primera ? 0 : (i + 1) % mensajes.length);
       espera.current = 0;
-    }, primera ? 1500 : (m.cada + espera.current) * 1000);
+    }, primera ? ESPERA_PRIMERO : (m.cada + espera.current) * 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m.activo, listo, mini, oculto, mensajes.length, i, toque, m.cada]);
+  }, [m.activo, listo, mini, oculto, callado, mensajes.length, i, toque, m.cada]);
 
   // La burbuja se cierra sola después de unos segundos
   useEffect(() => {
@@ -89,7 +97,9 @@ export function Mascota({ oculto, producto }: { oculto: boolean; producto?: Prod
   const msg: Msg | undefined = mensajes[Math.max(0, i) % mensajes.length];
   const der = m.lado === "der";
   // en la ficha del producto no hay barra de abajo: va pegado al borde y por encima de la ficha
-  const bottom = producto ? "calc(12px + env(safe-area-inset-bottom))" : enBolsa ? "calc(136px + env(safe-area-inset-bottom))" : "calc(76px + env(safe-area-inset-bottom))";
+  // pegado a la barra del menú (o a la barra de la bolsa): la barra tapa el borde de abajo de la imagen
+  const bottom = producto ? "calc(12px + env(safe-area-inset-bottom))" : mini ? (enBolsa ? "calc(136px + env(safe-area-inset-bottom))" : "calc(76px + env(safe-area-inset-bottom))")
+    : enBolsa ? "calc(114px + env(safe-area-inset-bottom))" : "calc(44px + env(safe-area-inset-bottom))";
 
   const accion = () => {
     if (!msg) return;
@@ -112,7 +122,7 @@ ${productLink(producto.id)}`), "_blank", "noopener");
   return (
     <AnimatePresence>
       {listo && !oculto && (
-        <motion.div key={mini ? "mini" : "full"} className={`pointer-events-none fixed bottom-[var(--mb)] md:bottom-5 ${producto ? "z-[55]" : "z-[28]"} ${der ? "right-2 md:right-5" : "left-2 md:left-5"}`} style={{ "--mb": bottom } as React.CSSProperties}
+        <motion.div key={mini ? "mini" : "full"} className={`pointer-events-none fixed bottom-[var(--mb)] ${mini ? "md:bottom-5" : "md:-bottom-3"} ${producto ? "z-[55]" : "z-[28]"} ${der ? "right-2 md:right-5" : "left-2 md:left-5"}`} style={{ "--mb": bottom } as React.CSSProperties}
           initial={{ opacity: 0, y: 60 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 60 }} transition={{ type: "spring", damping: 18, stiffness: 180 }}>
           {mini ? (
             // Minimizado: solo la carita asomada; al tocarla vuelve
@@ -140,7 +150,7 @@ ${productLink(producto.id)}`), "_blank", "noopener");
                         {boton && <button onClick={accion} className="mt-2 rounded-lg bg-ink px-3 py-1.5 text-[12.5px] font-bold text-white active:scale-95 transition">{boton}</button>}
                       </motion.div>
                     )}
-                    <button onClick={() => { setAbierta(false); espera.current = m.cada * 2; }} aria-label="Cerrar mensaje"
+                    <button onClick={() => { setAbierta(false); calladoEn = vista; setToque((x) => x + 1); }} aria-label="Cerrar mensaje"
                       className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full text-muted hover:bg-soft"><X size={14} /></button>
                     {/* colita de la burbuja */}
                     <span className={`absolute -bottom-[7px] size-3.5 rotate-45 border-b border-r border-line bg-card ${der ? "right-8" : "left-8"}`} />
