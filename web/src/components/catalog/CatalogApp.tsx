@@ -1,5 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
+import type { PreciosTienda } from "@/lib/preciosAdmin";
 import { Grid2x2, Home, Ruler, Search, ShoppingBag } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useCart, usarBolsaDe } from "@/lib/cart";
@@ -20,8 +21,8 @@ import { SelectorCatalogos } from "./SelectorCatalogos";
 const HASH: Record<View, string> = { home: "", shop: "#tienda", sizes: "#tallas", bag: "#pedido" };
 const fromHash = (h: string): View => (Object.entries(HASH).find(([, v]) => v && v === h)?.[0] as View) || "home";
 
-export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initialProductId, ciudad }:
-  { productos: Producto[]; ajustes: AjustesPublicos; catalogo: CatalogoPublico; catalogos: CatalogoPublico[]; initialProductId?: string; ciudad?: string }) {
+export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initialProductId, ciudad, preciosTienda }:
+  { productos: Producto[]; ajustes: AjustesPublicos; catalogo: CatalogoPublico; catalogos: CatalogoPublico[]; initialProductId?: string; ciudad?: string; preciosTienda?: PreciosTienda | null }) {
   const tenis = catalogo.tipo === "tenis";
   const base = tenis ? "" : `/c/${catalogo.id}`;
   const raiz = base || "/";
@@ -89,7 +90,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
 
   const productLink = useCallback((id: string) => `${typeof location === "undefined" ? "" : location.origin}${base}/p/${encodeURIComponent(id)}`, [base]);
 
-  const ctx: Ctx = { productos, byId, A, CM, view, go, openProduct, openQuick: setQuick, flyToCart, toast, productLink, catalogo, catalogos, base, uni, ciudad };
+  const ctx: Ctx = { productos, byId, A, CM, view, go, openProduct, openQuick: setQuick, flyToCart, toast, productLink, catalogo, catalogos, base, uni, ciudad, preciosTienda: preciosTienda || null };
   const style = { "--ink": A.colorPrincipal || "#111", "--bg": A.colorFondo || "#f3f0ea" } as CSSProperties;
   const tabs = ([["home", "Inicio", Home], ["shop", "Tienda", Grid2x2], ["sizes", "Tallas", Ruler], ["bag", "Pedido", ShoppingBag]] as [View, string, typeof Home][])
     .filter(([v]) => tenis || v !== "sizes"); // la guía de tallas en cm es solo para tenis

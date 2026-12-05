@@ -6,6 +6,7 @@ import { metaProducto } from "@/lib/metaProducto";
 import { JsonLd } from "@/components/catalog/JsonLd";
 import { ldProducto } from "@/lib/seo";
 import { urlSitio } from "@/lib/sitio";
+import { preciosTiendaAdmin } from "@/lib/preciosAdmin";
 
 export const dynamic = "force-dynamic";
 
@@ -20,5 +21,5 @@ export default async function ProductPage(props: PageProps<"/p/[id]">) {
   if (!t) redirect("/");
   const p = t.productos.find((x) => x.id === decodeURIComponent(id));
   const url = await urlSitio();
-  return <>{p && <JsonLd data={ldProducto(t.ajustes, url, p, `${url}/p/${id}`)} />}<CatalogApp {...t} initialProductId={decodeURIComponent(id)} /></>;
+  return <>{p && <JsonLd data={ldProducto(t.ajustes, url, p, `${url}/p/${id}`)} />}<CatalogApp {...t} initialProductId={decodeURIComponent(id)} preciosTienda={await preciosTiendaAdmin()} /></>;
 }

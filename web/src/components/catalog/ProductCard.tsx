@@ -6,8 +6,21 @@ import { money, pct } from "@/lib/format";
 import { useCart } from "@/lib/cart";
 import { useCatalog } from "./context";
 
+/** Solo lo ves tú (sesión de dueño): el precio de la tienda junto al tuyo */
+export function PrecioTiendaAdmin({ tienda, tuyo, antes, grande = false }: { tienda: number; tuyo: number; antes?: number | null; grande?: boolean }) {
+  const dif = tuyo - tienda;
+  return (
+    <span title="Solo tú lo ves (sesión de administrador)"
+      className={`flex w-fit flex-wrap items-center gap-x-1 rounded-md border border-dashed border-amber-500 bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-900 ${grande ? "text-[13px]" : "text-[10.5px]"}`}>
+      🔒 Tienda {money(tienda)}{antes ? <s className="font-normal opacity-70">{money(antes)}</s> : null}
+      {dif !== 0 && <b className={dif > 0 ? "text-emerald-700" : "text-red-600"}>{dif > 0 ? "+" : "−"}{money(Math.abs(dif))}</b>}
+    </span>
+  );
+}
+
 export function ProductCard({ p, i = 0 }: { p: Producto; i?: number }) {
-  const { openProduct, openQuick, catalogo } = useCatalog();
+  const { openProduct, openQuick, catalogo, preciosTienda } = useCatalog();
+  const pt = preciosTienda?.[p.id];
   const moda = catalogo.tipo !== "tenis";
   const miTalla = useCart((s) => s.miTalla);
   const off = pct(p);
@@ -49,6 +62,7 @@ export function ProductCard({ p, i = 0 }: { p: Producto; i?: number }) {
           {money(p.precio)}
           {p.precioAntes && <s className="ml-1.5 text-xs font-medium text-muted">{money(p.precioAntes)}</s>}
         </span>
+        {pt && <PrecioTiendaAdmin tienda={pt.tienda} tuyo={p.precio} />}
         <div className="mt-auto flex flex-wrap gap-[3px] pt-1">
           {p.tallas.map((t) => (
             <span key={t.talla}

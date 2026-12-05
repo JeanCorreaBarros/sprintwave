@@ -1,5 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
+import { PrecioTiendaAdmin } from "./ProductCard";
 import { Check, ChevronLeft, ImageIcon, Share2, ShoppingBag, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
@@ -26,7 +27,7 @@ export function ProductSheet({ p, onClose }: { p: Producto | null; onClose: () =
 }
 
 function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
-  const { A, CM, flyToCart, toast, productLink, catalogo } = useCatalog();
+  const { A, CM, flyToCart, toast, productLink, catalogo, preciosTienda } = useCatalog();
   const miTalla = useCart((s) => s.miTalla);
   const [size, setSize] = useState<string | null>(() => p.tallas.find((t) => t.talla === miTalla && t.stock > 0)?.talla ?? null);
   const [slide, setSlide] = useState(0);
@@ -124,6 +125,8 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
                 {before && <><s className="text-[15px] font-medium text-muted">{money(before)}</s>
                   <span className="rounded-md bg-sale px-2 py-1 text-xs text-white">-{off}%</span></>}
               </div>,
+              ...(preciosTienda?.[p.id] ? [<div key="adm" className="mt-1.5"><PrecioTiendaAdmin grande tuyo={price}
+                tienda={(size && preciosTienda[p.id].tallas[size]) || preciosTienda[p.id].tienda} antes={size ? null : preciosTienda[p.id].antes} /></div>] : []),
               <StockPill key="s" p={p} t={t} />,
             ].map((el, i) => <motion.div key={i} variants={{ h: { opacity: 0, y: 12 }, s: { opacity: 1, y: 0 } }}>{el}</motion.div>)}
 

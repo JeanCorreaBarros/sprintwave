@@ -26,6 +26,8 @@ export type Ctx = {
   uni: (n: number) => string;
   /** en las páginas por ciudad (/tenis/barranquilla) */
   ciudad?: string;
+  /** solo si el dueño está conectado: precio original de la tienda (nunca llega a un cliente) */
+  preciosTienda: import("@/lib/preciosAdmin").PreciosTienda | null;
 };
 
 export const CatalogCtx = createContext<Ctx | null>(null);

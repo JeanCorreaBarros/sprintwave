@@ -5,6 +5,7 @@ import { JsonLd } from "@/components/catalog/JsonLd";
 import { catalogoInicial, getTienda } from "@/lib/catalogos";
 import { ldTienda } from "@/lib/seo";
 import { urlSitio } from "@/lib/sitio";
+import { preciosTiendaAdmin } from "@/lib/preciosAdmin";
 
 export const dynamic = "force-dynamic";
 
@@ -18,5 +19,5 @@ export default async function Home() {
     if (otro && otro !== "tenis") redirect(`/c/${otro}`);
     return <p className="grid min-h-dvh place-items-center p-8 text-center text-neutral-500">La tienda está en mantenimiento. Vuelve pronto 🙌</p>;
   }
-  return <><JsonLd data={ldTienda(t.ajustes, await urlSitio(), t.productos)} /><CatalogApp {...t} /></>;
+  return <><JsonLd data={ldTienda(t.ajustes, await urlSitio(), t.productos)} /><CatalogApp {...t} preciosTienda={await preciosTiendaAdmin()} /></>;
 }
