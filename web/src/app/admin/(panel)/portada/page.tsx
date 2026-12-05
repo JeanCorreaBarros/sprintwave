@@ -5,7 +5,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, useAdmin } from "@/components/admin/AdminData";
 import { Btn, Card, Field, inputCls, Page, Segmented, Switch } from "@/components/admin/ui";
 import { Hero } from "@/components/catalog/Hero";
-import { nuevaSlide, PORTADA_DEFAULT, type DisenoPortada, type Portada, type Slide } from "@/lib/portada";
+import { FONDOS, nuevaSlide, PORTADA_DEFAULT, type DisenoPortada, type Portada, type Slide, type TipoSlide } from "@/lib/portada";
+import { aplicarPrecios } from "@/lib/pricing";
+
+/** Tipos de diapositiva con su plantilla inicial */
+const TIPOS: [TipoSlide, string, string, string, Partial<Slide>][] = [
+  ["foto", "📷", "Foto con texto", "Tu foto o la de un producto", { titulo: "NUEVA\nCOLECCIÓN", boton: "Ver colección" }],
+  ["promos", "🔥", "Promos automáticas", "Muestra solos los productos en promo", { titulo: "HASTA\n-{descuento}% OFF", texto: "{promos} referencias con descuento. ¡Por tiempo limitado!", boton: "Ver promociones", accion: "promo", fondo: "#d7263d" }],
+  ["producto", "⭐", "Producto estrella", "Un producto con su precio", { titulo: "", texto: "", boton: "¡Lo quiero!", accion: "producto", fondo: "#111111" }],
+  ["figura", "🐻", "Personaje / imagen PNG", "Tu mascota o una imagen recortada", { titulo: "¡HOLA!\nBIENVENIDO", texto: "Encuentra tu próximo par favorito", boton: "Ver tienda", fondo: "#f5c400", alinear: "izq" }],
+];
+const ICONO_TIPO: Record<TipoSlide, string> = { foto: "📷", promos: "🔥", producto: "⭐", figura: "🐻" };
 
 const DISENOS: [DisenoPortada, string, string][] = [
   ["completo", "Foto completa", "Foto de fondo y texto abajo"],
@@ -40,6 +50,8 @@ export default function PortadaPage() {
   const disponibles = useMemo(() => productos.filter((x) => x.disponible && x.imagenes.length), [productos]);
   const marcas = useMemo(() => [...new Set(disponibles.map((x) => x.marca))].sort(), [disponibles]);
   const fotos = useMemo(() => disponibles.slice(0, 8).map((x) => x.imagenes[0]), [disponibles]);
+  // productos con TU precio de venta (lo que verá el cliente en las diapositivas de promos y producto)
+  const conPrecio = useMemo(() => (A ? disponibles.filter((x) => !A.ocultos?.includes(x.id)).map((x) => aplicarPrecios(x, A)) : []), [disponibles, A]);
   const fotosFiltradas = useMemo(() => {
     const w = qFoto.toLowerCase().split(/\s+/).filter(Boolean);
     return disponibles.filter((x) => w.every((t) => `${x.nombre} ${x.marca}`.toLowerCase().includes(t))).slice(0, 30);
@@ -51,6 +63,7 @@ export default function PortadaPage() {
   const s = p.slides[sel];
   const set = (patch: Partial<Portada>) => setP({ ...p, ...patch });
   const setS = (patch: Partial<Slide>) => set({ slides: p.slides.map((x, k) => (k === sel ? { ...x, ...patch } : x)) });
+  const plantilla = (t: TipoSlide) => { const x = TIPOS.find((y) => y[0] === t)!; return nuevaSlide({ tipo: t, ...x[4], ...(t === "figura" ? { imagen: A.mascota?.imagen || "/mascota.webp" } : {}) }); };
   const agregar = (sl = nuevaSlide()) => { set({ slides: [...p.slides, sl] }); setSel(p.slides.length); };
   const quitar = async (k: number) => {
     const img = p.slides[k].imagen;
@@ -94,7 +107,8 @@ export default function PortadaPage() {
             style={{ "--ink": A.colorPrincipal, "--bg": A.colorFondo } as React.CSSProperties}>
             <Hero portada={p} base={base} fotos={fotos} fija={play ? undefined : (p.slides.length ? sel : 0)}
               onAccion={(x) => toast(`El botón lleva a: ${x.accion === "producto" ? "el producto elegido" : x.accion === "marca" ? `la marca ${x.valor}` : x.accion}`)}
-              onTallas={() => toast("El botón lleva a la guía de tallas")} />
+              onTallas={() => toast("El botón lleva a la guía de tallas")}
+              datos={{ productos: conPrecio, onProducto: (id) => toast(`Abre el producto: ${conPrecio.find((x) => x.id === id)?.nombre || id}`) }} />
           </motion.div>
         </div>
         {disp === "movil" && <p className="mt-2 text-center text-xs text-neutral-500">Así se ve en un celular</p>}
@@ -125,14 +139,23 @@ export default function PortadaPage() {
           </Card>
         </div>
 
-        <Card title={`Diapositivas (${p.slides.length})`} right={<Btn variant="ghost" className="!py-1.5" onClick={() => agregar()} disabled={p.slides.length >= 8}><Plus size={15} />Agregar</Btn>}>
+        <Card title={`Diapositivas (${p.slides.length}/8)`}>
+          <p className="mb-2 text-[12.5px] font-semibold text-neutral-500">Agregar diapositiva:</p>
+          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {TIPOS.map(([t, ic, nom, desc]) => (
+              <motion.button key={t} whileTap={{ scale: 0.96 }} whileHover={{ y: -2 }} disabled={p.slides.length >= 8} onClick={() => agregar(plantilla(t))}
+                className="rounded-2xl border border-neutral-200 bg-white p-3 text-left transition hover:border-neutral-900 disabled:opacity-40">
+                <span className="text-2xl">{ic}</span><b className="mt-1 block text-[13px] leading-tight">{nom}</b><small className="text-[11.5px] leading-tight text-neutral-500">{desc}</small>
+              </motion.button>
+            ))}
+          </div>
           {!p.slides.length ? (
             <div className="grid place-items-center gap-3 rounded-2xl bg-neutral-50 p-8 text-center">
               <Sparkles className="text-neutral-400" />
               <p className="max-w-sm text-sm text-neutral-600">Ahora usas la portada simple: el título y eslogan de <b>Mi negocio</b> con la foto de un producto. Agrega diapositivas para elegir tus fotos o hacer un carrusel.</p>
               <div className="flex flex-wrap justify-center gap-2">
                 <Btn onClick={() => agregar({ ...base, id: nuevaSlide().id })}><Plus size={16} />Empezar con la portada actual</Btn>
-                <Btn variant="ghost" onClick={() => { const ps = disponibles.filter((x) => x.precioAntes).slice(0, 1)[0]; agregar(nuevaSlide({ titulo: "HASTA\n-30% OFF", texto: "Descuentos en referencias seleccionadas", boton: "Ver promociones", accion: "promo", imagen: ps?.imagenes[0] || "" })); }}>Plantilla de promo</Btn>
+                <Btn variant="ghost" onClick={() => { set({ slides: [{ ...base, id: nuevaSlide().id }, plantilla("promos"), plantilla("producto"), plantilla("figura")] }); setSel(0); }}><Sparkles size={15} />Carrusel completo listo</Btn>
               </div>
             </div>
           ) : (
@@ -143,7 +166,9 @@ export default function PortadaPage() {
                   <Reorder.Item key={x.id} value={x} className="shrink-0">
                     <button onClick={() => setSel(k)} className={`relative block h-20 w-32 overflow-hidden rounded-xl border-2 transition ${k === sel ? "border-neutral-900" : "border-transparent opacity-70 hover:opacity-100"}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={x.imagen || fotos[k % Math.max(fotos.length, 1)]} alt="" draggable={false} className="size-full object-cover" />
+                      {(x.tipo || "foto") === "foto" || x.tipo === "figura"
+                        ? <img src={x.imagen || fotos[k % Math.max(fotos.length, 1)]} alt="" draggable={false} className={`size-full ${x.tipo === "figura" ? "object-contain p-1" : "object-cover"}`} style={x.tipo === "figura" ? { background: x.fondo || "#111" } : undefined} />
+                        : <span className="grid size-full place-items-center text-3xl" style={{ background: x.fondo || "#111" }}>{ICONO_TIPO[x.tipo]}</span>}
                       <span className="absolute inset-0 bg-black/35" />
                       <span className="absolute bottom-1.5 left-2 right-2 truncate text-left text-[11px] font-black uppercase leading-tight text-white">{x.titulo.split("\n").join(" ")}</span>
                       <span className="absolute left-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-white text-[11px] font-bold">{k + 1}</span>
@@ -156,11 +181,44 @@ export default function PortadaPage() {
               <AnimatePresence mode="wait">
                 {s && (
                   <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="grid gap-4">
-                    <Field label="Imagen">
+                    <Field label="Tipo de diapositiva">
+                      <div className="flex flex-wrap gap-1.5">
+                        {TIPOS.map(([t, ic, nom]) => (
+                          <button key={t} onClick={() => setS({ tipo: t, ...(t !== "foto" && !s.fondo ? { fondo: TIPOS.find((y) => y[0] === t)![4].fondo } : {}), ...(t === "figura" && !s.imagen ? { imagen: A.mascota?.imagen || "/mascota.webp" } : {}), ...(t === "producto" ? { accion: "producto" as const } : {}) })}
+                            className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold transition ${(s.tipo || "foto") === t ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 hover:border-neutral-400"}`}>{ic} {nom}</button>
+                        ))}
+                      </div>
+                    </Field>
+                    {(s.tipo || "foto") !== "foto" && (
+                      <Field label="Color de fondo">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {FONDOS.map((c) => <button key={c} onClick={() => setS({ fondo: c })} aria-label={c} style={{ background: c }}
+                            className={`size-8 rounded-full border-2 transition ${s.fondo === c ? "scale-110 border-neutral-900 ring-2 ring-white ring-offset-2 ring-offset-neutral-900" : "border-neutral-200"}`} />)}
+                          <input type="color" value={s.fondo || "#111111"} onChange={(e) => setS({ fondo: e.target.value })} className="size-8 cursor-pointer rounded-full" title="Otro color" />
+                        </div>
+                      </Field>
+                    )}
+                    {s.tipo === "promos" && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">🔥 Se arma sola con los <b>{conPrecio.filter((x) => x.precioAntes).length} productos en promo</b> (los 3 con más descuento). En el título y texto puedes usar <code>{"{descuento}"}</code> (el mayor %) y <code>{"{promos}"}</code> (cuántos hay). Si un día no hay promos, no se muestra.</p>}
+                    {s.tipo === "producto" && (
+                      <Field label={(() => { const x = conPrecio.find((y) => y.id === s.valor); return x ? `Producto: ${x.nombre} · ${"$" + x.precio.toLocaleString("es-CO")}` : "Producto (vacío = el de mayor descuento)"; })()}>
+                        <div className="relative">
+                          <input className={inputCls} value={qProd} onChange={(e) => setQProd(e.target.value)} placeholder="Buscar producto…" />
+                          {prodRes.length > 0 && (
+                            <ul className="absolute inset-x-0 top-12 z-20 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xl">
+                              {prodRes.map((x) => <li key={x.id}><button onClick={() => { setS({ valor: x.id, accion: "producto" }); setQProd(""); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-neutral-50">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={x.imagenes[0]} alt="" className="size-8 rounded-md object-cover" />{x.nombre}</button></li>)}
+                            </ul>
+                          )}
+                        </div>
+                        <small className="text-neutral-500">El título vacío usa el nombre del producto; el texto pequeño va arriba (ej. “Nuevo ingreso”).</small>
+                      </Field>
+                    )}
+                    {((s.tipo || "foto") === "foto" || s.tipo === "figura") && <Field label={s.tipo === "figura" ? "Imagen del personaje (PNG sin fondo)" : "Imagen"}>
                       <div className="flex flex-wrap items-center gap-3">
                         <div className="relative h-20 w-32 overflow-hidden rounded-xl bg-neutral-100">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={s.imagen || fotos[sel % Math.max(fotos.length, 1)]} alt="" className="size-full object-cover" />
+                          <img src={s.imagen || fotos[sel % Math.max(fotos.length, 1)]} alt="" className={`size-full ${s.tipo === "figura" ? "object-contain p-1" : "object-cover"}`} style={s.tipo === "figura" ? { background: s.fondo || "#111" } : undefined} />
                           {!s.imagen && <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[10px] font-semibold text-white">Automática</span>}
                           {subiendo && <span className="absolute inset-0 grid place-items-center bg-white/70"><Loader2 className="animate-spin" /></span>}
                         </div>
@@ -168,13 +226,14 @@ export default function PortadaPage() {
                         <div className="flex flex-wrap gap-2">
                           <Btn variant="ghost" className="!py-2" onClick={() => input.current?.click()}><ImagePlus size={15} />Subir foto</Btn>
                           <Btn variant="ghost" className="!py-2" onClick={() => setGaleria(!galeria)}>Foto de un producto</Btn>
-                          {s.imagen && <Btn variant="ghost" className="!py-2" onClick={() => setS({ imagen: "" })}>Automática</Btn>}
+                          {s.tipo === "figura" && <Btn variant="ghost" className="!py-2" onClick={() => setS({ imagen: A.mascota?.imagen || "/mascota.webp" })}>🐻 Usar mi mascota</Btn>}
+                          {s.imagen && s.tipo !== "figura" && <Btn variant="ghost" className="!py-2" onClick={() => setS({ imagen: "" })}>Automática</Btn>}
                         </div>
                       </div>
-                      <p className="mt-1 text-xs text-neutral-500">Ideal horizontal, mínimo 1600 px de ancho. En celular se recorta al centro.</p>
-                    </Field>
+                      <p className="mt-1 text-xs text-neutral-500">{s.tipo === "figura" ? "Usa un PNG con fondo transparente (tu mascota, un tenis recortado, tu logo grande…). Flota animado sobre el color." : "Ideal horizontal, mínimo 1600 px de ancho. En celular se recorta al centro."}</p>
+                    </Field>}
                     <AnimatePresence>
-                      {galeria && (
+                      {galeria && ((s.tipo || "foto") === "foto" || s.tipo === "figura") && (
                         <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                           <label className="mb-2 flex items-center gap-2 rounded-xl border border-neutral-200 px-3"><Search size={15} className="text-neutral-400" />
                             <input value={qFoto} onChange={(e) => setQFoto(e.target.value)} placeholder="Buscar producto…" className="h-10 flex-1 outline-none" /></label>
@@ -195,17 +254,17 @@ export default function PortadaPage() {
                       <Field label="Título" hint="Enter = salto de línea"><textarea rows={2} className={inputCls} value={s.titulo} onChange={(e) => setS({ titulo: e.target.value })} /></Field>
                       <Field label="Texto pequeño"><textarea rows={2} className={inputCls} value={s.texto} onChange={(e) => setS({ texto: e.target.value })} placeholder="Opcional" /></Field>
                       <Field label="Texto del botón"><input className={inputCls} value={s.boton} onChange={(e) => setS({ boton: e.target.value })} placeholder="Vacío = sin botón" /></Field>
-                      <Field label="El botón lleva a">
+                      {s.tipo !== "producto" && <Field label="El botón lleva a">
                         <select className={inputCls} value={s.accion} onChange={(e) => setS({ accion: e.target.value as Slide["accion"], valor: "" })}>
                           <option value="tienda">Toda la tienda</option><option value="promo">Productos en promoción</option>
                           <option value="marca">Una marca</option><option value="producto">Un producto</option><option value="tallas">Guía de tallas</option>
                         </select>
-                      </Field>
+                      </Field>}
                       {s.accion === "marca" && (
                         <Field label="Marca"><select className={inputCls} value={s.valor} onChange={(e) => setS({ valor: e.target.value })}>
                           <option value="">Elige…</option>{marcas.map((m) => <option key={m}>{m}</option>)}</select></Field>
                       )}
-                      {s.accion === "producto" && (
+                      {s.accion === "producto" && s.tipo !== "producto" && (
                         <Field label={prodSel ? `Producto: ${prodSel.nombre}` : "Producto"}>
                           <div className="relative">
                             <input className={inputCls} value={qProd} onChange={(e) => setQProd(e.target.value)} placeholder="Buscar producto…" />
@@ -222,9 +281,9 @@ export default function PortadaPage() {
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field label="Alinear texto"><Segmented id="ali" value={s.alinear} onChange={(v) => setS({ alinear: v })} options={[["izq", "Izquierda"], ["centro", "Centro"], ["der", "Derecha"]]} /></Field>
-                      <Field label={`Oscurecer foto: ${s.oscuro}%`}><input type="range" min={0} max={90} value={s.oscuro} onChange={(e) => setS({ oscuro: +e.target.value })} className="w-full accent-neutral-900" /></Field>
+                      {(s.tipo || "foto") === "foto" && <Field label={`Oscurecer foto: ${s.oscuro}%`}><input type="range" min={0} max={90} value={s.oscuro} onChange={(e) => setS({ oscuro: +e.target.value })} className="w-full accent-neutral-900" /></Field>}
                     </div>
-                    <Switch on={s.tallas} onChange={(v) => setS({ tallas: v })} label="Mostrar botón “¿Cuál es mi talla?”" />
+                    {(s.tipo || "foto") === "foto" && <Switch on={s.tallas} onChange={(v) => setS({ tallas: v })} label="Mostrar botón “¿Cuál es mi talla?”" />}
                     <div className="flex flex-wrap gap-2 border-t border-neutral-100 pt-4">
                       <Btn variant="ghost" onClick={() => agregar({ ...s, id: nuevaSlide().id })} disabled={p.slides.length >= 8}><Copy size={15} />Duplicar</Btn>
                       <Btn variant="red" onClick={() => quitar(sel)}><Trash2 size={15} />Eliminar diapositiva</Btn>

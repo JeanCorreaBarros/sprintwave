@@ -1,29 +1,26 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarCheck, ChevronDown, PackageCheck, ShoppingBag, Truck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { waUrl } from "@/lib/format";
-import { DIAS, estimarEntrega, textoPolitica, type Politicas } from "@/lib/politicas";
+import { DIAS, textoPolitica, type Politicas } from "@/lib/politicas";
 import { WhatsAppIcon } from "../ui/WhatsAppIcon";
 
-const fecha = (d: Date) => d.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" });
-const corto = (d: Date) => d.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
 
-/** Línea de tiempo: confirmas → se realiza el pedido → llega. Con fechas reales de hoy. */
+/** Línea de tiempo general: confirmas → se realiza el pedido → en camino → llega (sin fechas) */
 function Entrega({ p }: { p: Politicas }) {
-  const [e, setE] = useState<ReturnType<typeof estimarEntrega> | null>(null);
-  useEffect(() => { setE(estimarEntrega(p)); }, [p]); // en el navegador: usa la fecha del cliente
+  const dia = DIAS[p.diaPedidos];
   const pasos = [
-    { I: ShoppingBag, t: "Confirmas tu pedido", d: "hoy, con tu pago" },
-    { I: CalendarCheck, t: `Se realiza el ${DIAS[p.diaPedidos]}`, d: e ? corto(e.pedido) : "…" },
+    { I: ShoppingBag, t: "Confirmas tu pedido", d: "Con tu pago confirmado" },
+    { I: CalendarCheck, t: `Se realiza el ${dia}`, d: `Los pedidos se hacen todos los ${dia}` },
     { I: Truck, t: "En camino", d: `${p.diasMin} a ${p.diasMax} días hábiles` },
-    { I: PackageCheck, t: "¡Llega a tu casa!", d: e ? `${corto(e.desde)} – ${corto(e.hasta)}` : "…" },
+    { I: PackageCheck, t: "¡Llega a tu casa!", d: "Te avisamos por WhatsApp" },
   ];
   return (
     <section className="rounded-3xl bg-ink p-5 text-white md:p-7">
       <p className="text-[12px] font-bold uppercase tracking-[.18em] opacity-60">Tiempos de entrega</p>
       <h2 className="mt-1 font-display text-[26px] font-black leading-tight md:text-[32px]">
-        {p.diasMin} a {p.diasMax} días hábiles<br /><span className="opacity-70">· pedidos todos los {DIAS[p.diaPedidos]}</span>
+        {p.diasMin} a {p.diasMax} días hábiles<br /><span className="opacity-70">· pedidos todos los {dia}</span>
       </h2>
       <div className="relative mt-6 grid gap-4 md:grid-cols-4 md:gap-3">
         <div className="absolute bottom-5 left-[21px] top-5 w-0.5 bg-white/15 md:left-5 md:right-5 md:top-[21px] md:h-0.5 md:w-auto" />
@@ -39,13 +36,11 @@ function Entrega({ p }: { p: Politicas }) {
           </motion.div>
         ))}
       </div>
-      {e && (
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2 }}
-          className="mt-6 rounded-2xl bg-white/10 p-3.5 text-[14px] leading-relaxed">
-          📅 Si confirmas tu pedido <b>hoy</b>, se realiza el <b>{fecha(e.pedido)}</b> y te llega aproximadamente entre el <b>{fecha(e.desde)}</b> y el <b>{fecha(e.hasta)}</b>.
-          <span className="mt-1 block text-[12px] opacity-60">Días hábiles: lunes a viernes, sin contar festivos.</span>
-        </motion.p>
-      )}
+      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2 }}
+        className="mt-6 rounded-2xl bg-white/10 p-3.5 text-[14px] leading-relaxed">
+        📅 Tu pedido se realiza el <b>{dia}</b> siguiente a su confirmación y llega en <b>{p.diasMin} a {p.diasMax} días hábiles</b>.
+        <span className="mt-1 block text-[12px] opacity-60">Días hábiles: lunes a viernes, sin contar festivos.</span>
+      </motion.p>
     </section>
   );
 }

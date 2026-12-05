@@ -11,7 +11,7 @@ import { Etiquetas } from "@/components/admin/Etiquetas";
 import { ACCIONES, MASCOTA_DEFAULT, OPC_CADA, type AccionMascota, type Mascota } from "@/lib/mascota";
 import { linkRed, REDES, type Redes } from "@/lib/redes";
 import { IconoRed } from "@/components/catalog/RedesSociales";
-import { DIAS, estimarEntrega, POLITICAS_DEFAULT, type Politicas } from "@/lib/politicas";
+import { DIAS, POLITICAS_DEFAULT, type Politicas } from "@/lib/politicas";
 
 type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; logoTam: number; beneficios: Beneficio[]; guiaTalla: GuiaTalla; mascota: Mascota; seo: Seo; politicas: Politicas };
 const ICONOS = [["ruler", "📏 Regla"], ["camera", "📷 Cámara"], ["chat", "💬 Chat"], ["bag", "🛍️ Bolsa"], ["home", "🏠 Casa"]];
@@ -30,8 +30,6 @@ export default function Negocio() {
   const setS = (p: Partial<Seo>) => set({ seo: { ...f.seo, ...p } });
   const prev = { ...A, nombre: f.nombre, whatsappVisible: f.whatsappVisible, seo: f.seo };
   const setP = (p: Partial<Politicas>) => set({ politicas: { ...f.politicas, ...p } });
-  const est = estimarEntrega(f.politicas);
-  const dia = (d: Date) => d.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
   const setM = (p: Partial<Mascota>) => set({ mascota: { ...f.mascota, ...p } });
   const subirMascota = async (fl?: File | null) => {
     if (!fl) return;
@@ -168,7 +166,7 @@ export default function Negocio() {
           <Field label="Hasta (días hábiles)"><input type="number" min={1} max={30} className={inputCls} value={f.politicas.diasMax} onChange={(e) => setP({ diasMax: +e.target.value })} /></Field>
           <Field label="Última actualización"><input className={inputCls} placeholder="ej. diciembre 2026" value={f.politicas.actualizado} onChange={(e) => setP({ actualizado: e.target.value })} /></Field>
         </div>
-        <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-[12.5px] text-emerald-800">Ejemplo: si un cliente confirma hoy, el pedido se realiza el <b>{dia(est.pedido)}</b> y llega entre el <b>{dia(est.desde)}</b> y el <b>{dia(est.hasta)}</b>.</p>
+        <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-[12.5px] text-emerald-800">Tus clientes verán: “Tu pedido se realiza el <b>{DIAS[f.politicas.diaPedidos]}</b> siguiente a su confirmación y llega en <b>{f.politicas.diasMin} a {f.politicas.diasMax} días hábiles</b>”.</p>
         <div className="mt-4 grid gap-2.5">
           {f.politicas.secciones.map((s, k) => {
             const setS2 = (p: Partial<typeof s>) => setP({ secciones: f.politicas.secciones.map((x, j) => (j === k ? { ...x, ...p } : x)) });

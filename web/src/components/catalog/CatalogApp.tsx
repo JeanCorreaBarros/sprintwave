@@ -133,7 +133,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
         </nav>
 
         <BagBar hidden={view === "bag" || !!added} />
-        <Mascota oculto={view === "bag" || !!pid || !!quick || !!added} />
+        <Mascota key={pid || "tienda"} oculto={(view === "bag" && !pid) || !!quick || !!added} producto={pid ? byId[pid] : undefined} />
         <ProductSheet p={pid ? byId[pid] : null} onClose={closeProduct} />
         <QuickAdd p={quick ? byId[quick] : null} onClose={() => setQuick(null)} />
         <AddedDrawer item={added} onClose={() => setAdded(null)} />

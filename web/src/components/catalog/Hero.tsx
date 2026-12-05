@@ -3,6 +3,7 @@ import { AnimatePresence, motion, type Variants } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Portada, Slide } from "@/lib/portada";
+import { SlideFigura, SlideProducto, SlidePromos, enPromo, type DatosHero } from "./HeroTipos";
 
 type Props = {
   portada: Portada;
@@ -14,6 +15,8 @@ type Props = {
   onTallas: () => void;
   /** En la vista previa del panel: fija la diapositiva y no avanza sola */
   fija?: number;
+  /** productos (con tu precio) para las diapositivas de promos y producto estrella */
+  datos?: DatosHero;
 };
 
 const ALTO: Record<Portada["altura"], string> = {
@@ -67,7 +70,11 @@ function Textos({ s, grande }: { s: Slide; grande?: boolean }) {
   );
 }
 
-function Diapositiva({ s, foto, p, onAccion, onTallas }: { s: Slide; foto: string; p: Portada; onAccion: Props["onAccion"]; onTallas: Props["onTallas"] }) {
+function Diapositiva({ s, foto, p, onAccion, onTallas, datos }: { s: Slide; foto: string; p: Portada; onAccion: Props["onAccion"]; onTallas: Props["onTallas"]; datos?: DatosHero }) {
+  const tipo = s.tipo || "foto";
+  if (tipo === "promos" && datos && enPromo(datos.productos).length) return <SlidePromos s={s} d={datos} onAccion={() => onAccion({ ...s, accion: s.accion === "tienda" ? "promo" : s.accion })} />;
+  if (tipo === "producto" && datos?.productos.length) return <SlideProducto s={s} d={datos} />;
+  if (tipo === "figura") return <SlideFigura s={s} onAccion={() => onAccion(s)} />;
   const txt = s.alinear === "centro" ? "text-center" : s.alinear === "der" ? "text-right" : "text-left";
   const capa = `rgba(0,0,0,${s.oscuro / 100})`;
   const Foto = ({ className = "" }: { className?: string }) =>
@@ -113,7 +120,7 @@ function Diapositiva({ s, foto, p, onAccion, onTallas }: { s: Slide; foto: strin
 }
 
 /** Portada del catálogo: una imagen o un carrusel animado (deslizar con el dedo, flechas, puntos con progreso) */
-export function Hero({ portada: p, base, fotos, onAccion, onTallas, fija }: Props) {
+export function Hero({ portada: p, base, fotos, onAccion, onTallas, fija, datos }: Props) {
   const slides = p.slides.length ? p.slides : [base];
   const [[i, dir], setI] = useState<[number, number]>([0, 0]);
   const [pausa, setPausa] = useState(false);
@@ -131,7 +138,8 @@ export function Hero({ portada: p, base, fotos, onAccion, onTallas, fija }: Prop
 
   const s = slides[idx];
   const foto = s.imagen || fotos[idx % Math.max(fotos.length, 1)] || "";
-  const alto = p.diseno === "compacto" ? "h-[340px] @3xl:h-[380px]" : p.diseno === "dividido" && p.altura === "normal" ? "h-[620px] @3xl:h-[540px]" : ALTO[p.altura];
+  const nuevo = (s.tipo || "foto") !== "foto";
+  const alto = nuevo ? (p.altura === "normal" ? "h-[560px] @3xl:h-[480px]" : ALTO[p.altura]) : p.diseno === "compacto" ? "h-[340px] @3xl:h-[380px]" : p.diseno === "dividido" && p.altura === "normal" ? "h-[620px] @3xl:h-[540px]" : ALTO[p.altura];
 
   return (
     <div className="@container">
@@ -141,7 +149,7 @@ export function Hero({ portada: p, base, fotos, onAccion, onTallas, fija }: Prop
           <motion.div key={s.id + idx} className="absolute inset-0" custom={dir} variants={efectos[p.efecto]} initial="in" animate="on" exit="out"
             drag={n > 1 && fija === undefined ? "x" : false} dragConstraints={{ left: 0, right: 0 }} dragElastic={0.2}
             onDragEnd={(_, info) => { if (info.offset.x < -60) ir(1); else if (info.offset.x > 60) ir(-1); }}>
-            <Diapositiva s={s} foto={foto} p={p} onAccion={onAccion} onTallas={onTallas} />
+            <Diapositiva s={s} foto={foto} p={p} onAccion={onAccion} onTallas={onTallas} datos={datos} />
           </motion.div>
         </AnimatePresence>
 

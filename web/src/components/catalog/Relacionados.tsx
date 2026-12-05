@@ -33,7 +33,7 @@ export function Relacionados({ p }: { p: Producto }) {
   }, [productos, p]);
   if (!items.length) return null;
   return (
-    <section className="mx-auto mt-6 w-full max-w-6xl px-4 md:px-6">
+    <section id="relacionados" className="mx-auto mt-6 scroll-mt-4 w-full max-w-6xl px-4 md:px-6">
       <h2 className="mb-3 font-display text-[21px] font-extrabold uppercase tracking-wide">También te puede gustar</h2>
       <div className="no-scrollbar -mx-4 grid snap-x snap-proximity auto-cols-[46%] grid-flow-col gap-3 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 pb-2 md:mx-0 md:auto-cols-[23%] md:px-0">
         {items.map((x, i) => <div key={x.id} className="snap-start"><ProductCard p={x} i={i} /></div>)}

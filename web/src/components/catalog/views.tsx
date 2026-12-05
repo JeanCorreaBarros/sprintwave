@@ -57,7 +57,7 @@ export function HomeView() {
     <div>
       {ciudad ? <h1 className="mb-3 mt-4 font-display text-[22px] font-extrabold uppercase tracking-wide">Tenis en {ciudad}</h1>
         : <h1 className="sr-only">{A.nombre}: tenis{A.seo?.ciudades?.length ? ` en ${unirCiudades(A.seo.ciudades)}` : ""}</h1>}
-      <Hero portada={A.portada || PORTADA_DEFAULT} fotos={fotos} onTallas={() => go("sizes")} onAccion={accion}
+      <Hero portada={A.portada || PORTADA_DEFAULT} fotos={fotos} onTallas={() => go("sizes")} onAccion={accion} datos={{ productos, onProducto: openProduct }}
         base={nuevaSlide({ id: "base", titulo: A.heroTitulo, texto: A.eslogan, boton: "Ver colección", tallas: true })} />
 
       {A.guiaTalla?.banner && <BannerTalla />}

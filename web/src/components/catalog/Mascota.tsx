@@ -4,14 +4,17 @@ import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { pct, waUrl } from "@/lib/format";
-import { MASCOTA_DEFAULT, type MensajeMascota } from "@/lib/mascota";
+import { MASCOTA_DEFAULT, type AccionMascota } from "@/lib/mascota";
+import type { Producto } from "@/lib/types";
+
+type Msg = { texto: string; accion: AccionMascota | "relacionados" | "wa-producto" };
 import { useCatalog } from "./context";
 
 const CLAVE = "mascota-oculta";
 
 /** Personaje animado abajo en la tienda que le habla al cliente: bienvenida, promos, tallas, WhatsApp */
-export function Mascota({ oculto }: { oculto: boolean }) {
-  const { A, productos, go, catalogo } = useCatalog();
+export function Mascota({ oculto, producto }: { oculto: boolean; producto?: Producto }) {
+  const { A, productos, go, catalogo, productLink } = useCatalog();
   const m = { ...MASCOTA_DEFAULT, ...A.mascota };
   const enBolsa = useCart((s) => s.items.length);
   const quieto = useReducedMotion();
@@ -24,7 +27,19 @@ export function Mascota({ oculto }: { oculto: boolean }) {
   const espera = useRef(0);                // si cierra la burbuja, espera más para el siguiente
 
   // Mensajes que aplican a este catálogo, con los datos reales puestos
-  const mensajes = useMemo(() => {
+  const mensajes = useMemo<Msg[]>(() => {
+    // En la ficha de un producto: mensajes sobre ESE producto
+    if (producto) {
+      const p = producto;
+      const conStock = p.tallas.filter((t) => t.stock > 0);
+      const out: Msg[] = [];
+      if (p.precioAntes) out.push({ texto: `🔥 ¡Este ${p.nombre} tiene -${pct(p)}% de descuento! Aprovéchalo antes de que se agote.`, accion: "" });
+      if (conStock.length && conStock.length <= 3) out.push({ texto: `⚡ Solo quedan ${conStock.length === 1 ? "1 talla disponible" : `${conStock.length} tallas disponibles`} de este modelo. ¡No te quedes sin el tuyo!`, accion: "" });
+      if (catalogo.tipo === "tenis") out.push({ texto: "📏 ¿Dudas con la talla? Debajo de cada talla ves el largo en cm. Si no estás seguro, escríbeme y te asesoro.", accion: "wa-producto" });
+      out.push({ texto: "👀 Más abajo tienes modelos parecidos que te pueden encantar.", accion: "relacionados" });
+      if (A.whatsapp) out.push({ texto: `💬 ¿Te gustó el ${p.nombre}? Pídelo por WhatsApp y te lo apartamos.`, accion: "wa-producto" });
+      return out;
+    }
     const promos = productos.filter((p) => p.disponible && p.precioAntes);
     const vars: Record<string, string> = {
       tienda: A.nombre, promos: String(promos.length),
@@ -71,9 +86,10 @@ export function Mascota({ oculto }: { oculto: boolean }) {
   }, [abierta, escribiendo, i, m.cada]);
 
   if (!m.activo || !mensajes.length) return null;
-  const msg: MensajeMascota | undefined = mensajes[Math.max(0, i) % mensajes.length];
+  const msg: Msg | undefined = mensajes[Math.max(0, i) % mensajes.length];
   const der = m.lado === "der";
-  const bottom = enBolsa ? "calc(136px + env(safe-area-inset-bottom))" : "calc(76px + env(safe-area-inset-bottom))";
+  // en la ficha del producto no hay barra de abajo: va pegado al borde y por encima de la ficha
+  const bottom = producto ? "calc(12px + env(safe-area-inset-bottom))" : enBolsa ? "calc(136px + env(safe-area-inset-bottom))" : "calc(76px + env(safe-area-inset-bottom))";
 
   const accion = () => {
     if (!msg) return;
@@ -81,18 +97,22 @@ export function Mascota({ oculto }: { oculto: boolean }) {
     if (msg.accion === "tienda") go("shop");
     else if (msg.accion === "promo") go("shop", { promo: true });
     else if (msg.accion === "tallas") go("sizes");
+    else if (msg.accion === "relacionados") document.getElementById("relacionados")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else if (msg.accion === "wa-producto" && producto) window.open(waUrl(A.whatsapp, `¡Hola! 👋 Me interesa el *${producto.nombre}*. ¿Me ayudas con la talla?
+
+${productLink(producto.id)}`), "_blank", "noopener");
     else if (msg.accion === "whatsapp") window.open(waUrl(A.whatsapp, `¡Hola! 👋 Vengo de la tienda ${A.nombre} y tengo una pregunta.`), "_blank", "noopener");
   };
   const minimizar = (v: boolean) => {
     setMini(v); setAbierta(false);
     try { if (v) sessionStorage.setItem(CLAVE, "1"); else sessionStorage.removeItem(CLAVE); } catch {}
   };
-  const boton = msg?.accion === "tienda" ? "Ver tienda →" : msg?.accion === "promo" ? "Ver promos →" : msg?.accion === "tallas" ? "Medir mi talla →" : msg?.accion === "whatsapp" ? "Escribir →" : "";
+  const boton = msg?.accion === "tienda" ? "Ver tienda →" : msg?.accion === "promo" ? "Ver promos →" : msg?.accion === "tallas" ? "Medir mi talla →" : msg?.accion === "whatsapp" || msg?.accion === "wa-producto" ? "Escribir →" : msg?.accion === "relacionados" ? "Ver parecidos ↓" : "";
 
   return (
     <AnimatePresence>
       {listo && !oculto && (
-        <motion.div key={mini ? "mini" : "full"} className={`pointer-events-none fixed z-[28] ${der ? "right-2 md:right-5" : "left-2 md:left-5"}`} style={{ bottom }}
+        <motion.div key={mini ? "mini" : "full"} className={`pointer-events-none fixed ${producto ? "z-[55]" : "z-[28]"} ${der ? "right-2 md:right-5" : "left-2 md:left-5"}`} style={{ bottom }}
           initial={{ opacity: 0, y: 60 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 60 }} transition={{ type: "spring", damping: 18, stiffness: 180 }}>
           {mini ? (
             // Minimizado: solo la carita asomada; al tocarla vuelve
