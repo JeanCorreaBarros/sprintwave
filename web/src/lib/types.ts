@@ -36,6 +36,8 @@ export type AjustesPublicos = {
   /** Facebook, TikTok, YouTube… (Instagram va en su campo de siempre) */
   redes: import("./redes").Redes;
   logo: string;
+  /** alto del logo en la barra de la tienda, en px */
+  logoTam?: number;
   colorPrincipal: string;
   colorFondo: string;
   ocultos: string[];

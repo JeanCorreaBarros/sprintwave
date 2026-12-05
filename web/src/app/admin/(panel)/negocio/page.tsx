@@ -12,7 +12,7 @@ import { ACCIONES, MASCOTA_DEFAULT, OPC_CADA, type AccionMascota, type Mascota }
 import { linkRed, REDES, type Redes } from "@/lib/redes";
 import { IconoRed } from "@/components/catalog/RedesSociales";
 
-type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; beneficios: Beneficio[]; guiaTalla: GuiaTalla; mascota: Mascota; seo: Seo };
+type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; logoTam: number; beneficios: Beneficio[]; guiaTalla: GuiaTalla; mascota: Mascota; seo: Seo };
 const ICONOS = [["ruler", "📏 Regla"], ["camera", "📷 Cámara"], ["chat", "💬 Chat"], ["bag", "🛍️ Bolsa"], ["home", "🏠 Casa"]];
 
 export default function Negocio() {
@@ -21,7 +21,7 @@ export default function Negocio() {
   const [drag, setDrag] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, redes: A.redes || {}, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...A.mascota }, seo: { ...SEO_DEFAULT, ...A.seo } });
+    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, redes: A.redes || {}, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, logoTam: A.logoTam || 48, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...A.mascota }, seo: { ...SEO_DEFAULT, ...A.seo } });
   }, [A, f]);
   if (!A || !f) return null;
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
@@ -57,9 +57,21 @@ export default function Negocio() {
           </motion.div>
           <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(e) => upload(e.target.files?.[0])} />
           <div className="mt-3 flex items-center justify-between text-xs text-neutral-500">
-            <span>PNG con fondo transparente se ve mejor.</span>
+            <span>PNG con fondo transparente se ve mejor. Los bordes vacíos se recortan solos.</span>
             {A.logo && <button onClick={async () => { await api("/api/admin/logo", undefined, "DELETE"); await reload(); }} className="font-semibold text-red-600">Quitar logo</button>}
           </div>
+
+          {A.logo && (
+            <div className="mt-4 grid gap-2">
+              <div className="flex items-center justify-between text-sm"><b>Tamaño en la tienda</b><span className="font-semibold text-neutral-500">{f.logoTam}px</span></div>
+              <input type="range" min={28} max={90} step={2} value={f.logoTam} onChange={(e) => set({ logoTam: +e.target.value })} className="w-full accent-emerald-600" />
+              <div className="flex items-center justify-center rounded-xl border border-neutral-200 px-3 py-2.5" style={{ background: f.colorFondo }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={A.logo} alt="" style={{ height: f.logoTam }} className="max-w-full object-contain" />
+              </div>
+              <small className="text-neutral-500">Así se ve en la barra de arriba de tu tienda. Recuerda <b>Guardar cambios</b>.</small>
+            </div>
+          )}
         </Card>
 
         <Card title="Datos">

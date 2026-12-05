@@ -19,7 +19,16 @@ export async function POST(req: Request) {
   if (!ext) return Response.json({ error: "Usa PNG, JPG, WEBP o SVG" }, { status: 400 });
   if (file.size > 5e6) return Response.json({ error: "El logo pesa más de 5 MB" }, { status: 400 });
   await removeOld();
-  await fs.writeFile(path.join(DATA_DIR, `logo.${ext}`), Buffer.from(await file.arrayBuffer()));
+  let buf: Buffer = Buffer.from(await file.arrayBuffer());
+  // Recorta los bordes vacíos (transparentes o del color del fondo) para que el logo se vea grande
+  if (ext !== "svg") {
+    try {
+      const sharp = (await import("sharp")).default;
+      const r = await sharp(buf).trim({ threshold: 12 }).toBuffer({ resolveWithObject: true });
+      if (r.info.width > 20 && r.info.height > 20) buf = r.data;
+    } catch { /* si no se puede, se guarda tal cual */ }
+  }
+  await fs.writeFile(path.join(DATA_DIR, `logo.${ext}`), buf);
   const logo = `/media/logo.${ext}?v=${Date.now()}`;
   await saveAjustes({ logo });
   return Response.json({ ok: true, logo });

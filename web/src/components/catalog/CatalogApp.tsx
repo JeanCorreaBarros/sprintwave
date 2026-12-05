@@ -102,7 +102,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
           <motion.button whileTap={{ scale: 0.85 }} onClick={() => go("home")} aria-label="Inicio" className="grid size-10 place-items-center rounded-full hover:bg-soft"><Home size={21} /></motion.button>
           <button onClick={() => go("home")} className="font-display text-[17px] font-extrabold tracking-[.32em] pl-[.32em]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {A.logo ? <img src={A.logo} alt={A.nombre} className="h-[34px]" /> : A.nombre}
+            {A.logo ? <img src={A.logo} alt={A.nombre} style={{ height: A.logoTam || 48 }} className="max-w-[58vw] object-contain" /> : A.nombre}
           </button>
           <div className="flex">
             <motion.button whileTap={{ scale: 0.85 }} aria-label="Buscar" className="grid size-10 place-items-center rounded-full hover:bg-soft"
