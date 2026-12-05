@@ -16,6 +16,8 @@ export type OpcionesFactura = {
   lema: string;               // ESTILO • CALIDAD • ACTITUD
   marcaAgua?: { logo: string; nombre: string } | null; // la tienda (en catálogos que no son tenis)
   domicilio: number;
+  /** escribe "¡GRATIS!" en la línea del domicilio */
+  domicilioGratis?: boolean;
   mensaje: { titulo: string; texto: string };
   unidad: (n: number) => string;
 };
@@ -179,10 +181,10 @@ export async function drawFactura(cv: HTMLCanvasElement, d: DatosFactura, o: Opc
     y += 8; punteada(ctx, y); y += 20;
 
     // Domicilio
-    if (o.domicilio > 0) {
+    if (o.domicilio > 0 || o.domicilioGratis) {
       icono(ctx, "🛵", X0 + IN + 60, y + 66, 84);
       ctx.textAlign = "left"; ctx.font = `800 46px ${T}`; ctx.fillText("Domicilio:", X0 + IN + 150, y + 62);
-      ctx.textAlign = "right"; ctx.font = `900 50px ${T}`; ctx.fillText(money(o.domicilio), X1 - IN - 10, y + 62);
+      ctx.textAlign = "right"; ctx.font = `900 50px ${T}`; ctx.fillText(o.domicilio > 0 ? money(o.domicilio) : "¡GRATIS!", X1 - IN - 10, y + 62);
       y += 100; punteada(ctx, y); y += 20;
     }
     if (d.ahorro > 0) {
