@@ -1,10 +1,11 @@
 import { requireAdmin } from "@/lib/guard";
+import { pushValido } from "@/lib/pushHosts";
 import { enviarAdmin, prefsDe, quitarAdmin, suscribirAdmin, type Prefs } from "@/lib/adminPush";
 
 export const dynamic = "force-dynamic";
 
 const valida = (sub: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined) =>
-  !!sub && typeof sub.endpoint === "string" && /^https:\/\//.test(sub.endpoint) && sub.endpoint.length < 1000 &&
+  !!sub && typeof sub.endpoint === "string" && pushValido(sub.endpoint) &&
   typeof sub.keys?.p256dh === "string" && typeof sub.keys?.auth === "string";
 const limpiarPrefs = (p: unknown): Partial<Prefs> => {
   const o = (p || {}) as Record<string, unknown>, r: Partial<Prefs> = {};

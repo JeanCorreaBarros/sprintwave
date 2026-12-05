@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { puedeVer, sesion } from "@/lib/guard";
-import { getPedido, listPedidos, PEDIDOS_DIR, savePedido, type EstadoPedido } from "@/lib/pedidos";
+import { conPedido, getPedido, listPedidos, PEDIDOS_DIR, savePedido, type EstadoPedido } from "@/lib/pedidos";
 import { limpiarCliente } from "@/lib/cliente";
 import { registrarCliente } from "@/lib/clientes";
 
@@ -21,7 +21,8 @@ export async function GET(req: Request) {
 const ESTADOS: EstadoPedido[] = ["nuevo", "confirmado", "pagado", "enviado", "entregado", "cancelado"];
 export async function PATCH(req: Request) {
   const s = await sesion(); if (!s) return Response.json({ error: "No autorizado" }, { status: 401 });
-  const { id, estado, notaInterna, leido, cliente } = await req.json();
+  const { id, estado, notaInterna, leido, cliente } = await req.json().catch(() => ({}));
+  return conPedido(String(id), async () => {
   const p = await getPedido(String(id));
   if (!p || !puedeVer(s, p.catalogo || "tenis")) return Response.json({ error: "No encontrado" }, { status: 404 });
   if (estado && ESTADOS.includes(estado)) p.estado = estado;
@@ -32,6 +33,7 @@ export async function PATCH(req: Request) {
   await savePedido(p);
   if (cliente && typeof cliente === "object") await registrarCliente(p).catch(() => {});
   return Response.json({ ok: true });
+  });
 }
 
 export async function DELETE(req: Request) {

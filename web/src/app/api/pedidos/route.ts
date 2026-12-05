@@ -1,4 +1,5 @@
 import { clienteToken, crearPedido, uploadToken } from "@/lib/pedidos";
+import { ipCliente, permitir } from "@/lib/limite";
 import { registrarCliente } from "@/lib/clientes";
 import { contarPedido } from "@/lib/visitas";
 import { avisarAdmin } from "@/lib/adminPush";
@@ -6,17 +7,16 @@ import { money } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-const hits = new Map<string, number[]>();
 
 // Público: el cliente crea su pedido. Precios y stock se recalculan en el servidor.
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0] || "local";
-  const now = Date.now();
-  const h = (hits.get(ip) || []).filter((t) => now - t < 10 * 60e3);
-  if (h.length >= 10) return Response.json({ error: "Demasiados pedidos seguidos. Intenta en unos minutos." }, { status: 429 });
-  h.push(now); hits.set(ip, h);
+  // límites: 10 pedidos por persona y 60 en total cada 10 minutos (frena bots que inventan IPs)
+  const ip = ipCliente(req);
+  if (!permitir(`ped:${ip}`, 10, 10 * 60e3)) return Response.json({ error: "Demasiados pedidos seguidos. Intenta en unos minutos." }, { status: 429 });
+  if (!permitir("ped:total", 60, 10 * 60e3)) return Response.json({ error: "Estamos recibiendo muchos pedidos. Intenta en unos minutos o escríbenos por WhatsApp." }, { status: 429 });
+  if (Number(req.headers.get("content-length") || 0) > 20000) return Response.json({ error: "Pedido no válido" }, { status: 413 });
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const pedido = await crearPedido(body);
     contarPedido().catch(() => {});
     registrarCliente(pedido).catch(() => {});

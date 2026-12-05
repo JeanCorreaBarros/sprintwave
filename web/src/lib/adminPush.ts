@@ -1,4 +1,5 @@
 import "server-only";
+import { conCandado, escribirSeguro } from "./archivo";
 import fs from "node:fs/promises";
 import path from "node:path";
 import webpush from "web-push";
@@ -20,18 +21,18 @@ export async function leerBandeja(): Promise<AvisoGuardado[]> {
 }
 async function guardarBandeja(items: AvisoGuardado[]) {
   await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(BANDEJA, JSON.stringify({ items: items.slice(0, 200) }));
+  await escribirSeguro(BANDEJA, JSON.stringify({ items: items.slice(0, 200) }));
 }
 export async function marcarLeidos(id?: string) {
-  await guardarBandeja((await leerBandeja()).map((a) => (!id || a.id === id ? { ...a, leido: true } : a)));
+  await conCandado("bandeja", async () => guardarBandeja((await leerBandeja()).map((a) => (!id || a.id === id ? { ...a, leido: true } : a))));
 }
-export async function vaciarBandeja() { await guardarBandeja([]); }
+export async function vaciarBandeja() { await conCandado("bandeja", () => guardarBandeja([])); }
 // las escrituras se hacen en fila para no pisarse si llegan dos avisos a la vez
 let fila: Promise<unknown> = Promise.resolve();
 function aBandeja(a: Omit<AvisoGuardado, "id" | "fecha" | "leido">) {
   fila = fila.then(async () => {
     const nuevo: AvisoGuardado = { ...a, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), fecha: new Date().toISOString(), leido: false };
-    await guardarBandeja([nuevo, ...(await leerBandeja())]);
+    await conCandado("bandeja", async () => guardarBandeja([nuevo, ...(await leerBandeja())]));
   }).catch(() => {});
   return fila;
 }
@@ -42,7 +43,7 @@ async function leer(): Promise<SubAdmin[]> {
 }
 async function guardar(subs: SubAdmin[]) {
   await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify({ subs }, null, 1));
+  await escribirSeguro(FILE, JSON.stringify({ subs }, null, 1));
 }
 
 export async function suscribirAdmin(sub: { endpoint: string; keys: { p256dh: string; auth: string } }, disp: string, prefs?: Partial<Prefs>) {

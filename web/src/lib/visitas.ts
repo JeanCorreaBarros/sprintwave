@@ -1,4 +1,5 @@
 import "server-only";
+import { escribirSeguro } from "./archivo";
 import crypto from "node:crypto";
 import { listPedidos } from "./pedidos";
 import fs from "node:fs/promises";
@@ -36,7 +37,7 @@ async function diaActual() {
 async function guardar() {
   if (!S.dia) return;
   await fs.mkdir(DIR, { recursive: true });
-  await fs.writeFile(path.join(DIR, S.dia.fecha + ".json"), JSON.stringify(S.dia));
+  await escribirSeguro(path.join(DIR, S.dia.fecha + ".json"), JSON.stringify(S.dia));
   S.sucio = false;
 }
 function programarGuardado() {
@@ -99,6 +100,8 @@ export async function registrarLatido(req: Request, body: { sid?: string; pagina
   const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || req.headers.get("x-real-ip") || "").trim();
   const ahora = Date.now();
   let a = S.activos.get(sid);
+  // tope de memoria: si alguien inunda con visitantes falsos, no se aceptan más nuevos
+  if (!a && S.activos.size >= 3000) { for (const [k, v] of S.activos) if (ahora - v.ultimo > ACTIVO_MS) S.activos.delete(k); if (S.activos.size >= 3000) return; }
   const pagina = String(body.pagina || "inicio").slice(0, 40);
   const producto = body.producto ? String(body.producto).slice(0, 80) : null;
   const d = await diaActual();

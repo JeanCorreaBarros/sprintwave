@@ -18,6 +18,9 @@ export async function GET(_req: Request, ctx: RouteContext<"/media/[...path]">) 
     return new Response(new Uint8Array(buf), {
       headers: {
         "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
+        // un SVG nunca puede ejecutar código aunque lo abran directo
+        ...(rel.toLowerCase().endsWith(".svg") ? { "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}),
         "Cache-Control": (rel.startsWith("img/") || rel.startsWith("cat/")) ? "public, max-age=604800, immutable" : "public, max-age=60",
       },
     });

@@ -1,4 +1,5 @@
 import "server-only";
+import { escribirSeguro } from "./archivo";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -57,7 +58,7 @@ export async function getCatalogos(): Promise<Catalogo[]> {
 }
 export async function saveCatalogos(l: Catalogo[]) {
   await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify({ catalogos: l }, null, 2));
+  await escribirSeguro(FILE, JSON.stringify({ catalogos: l }, null, 2));
 }
 export async function getCatalogo(id: string) { return (await getCatalogos()).find((c) => c.id === id) || null; }
 
@@ -71,7 +72,7 @@ export async function getProductosManual(cat: string): Promise<ProductoManual[]>
 }
 export async function saveProductosManual(cat: string, l: ProductoManual[]) {
   await fs.mkdir(PROD_DIR, { recursive: true });
-  await fs.writeFile(path.join(PROD_DIR, cat + ".json"), JSON.stringify(l, null, 1));
+  await escribirSeguro(path.join(PROD_DIR, cat + ".json"), JSON.stringify(l, null, 1));
 }
 export const nuevoIdProducto = () => crypto.randomBytes(5).toString("hex");
 

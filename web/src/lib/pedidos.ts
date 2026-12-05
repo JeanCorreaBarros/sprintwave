@@ -1,4 +1,5 @@
 import "server-only";
+import { conCandado, escribirSeguro } from "./archivo";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -78,7 +79,7 @@ export async function crearPedido(input: { items?: { id: string; talla: string; 
     catalogo,
   };
   await fs.mkdir(PEDIDOS_DIR, { recursive: true });
-  await fs.writeFile(path.join(PEDIDOS_DIR, pedido.id + ".json"), JSON.stringify(pedido, null, 2));
+  await escribirSeguro(path.join(PEDIDOS_DIR, pedido.id + ".json"), JSON.stringify(pedido, null, 2));
   return pedido;
 }
 
@@ -86,8 +87,11 @@ export async function getPedido(id: string): Promise<Pedido | null> {
   if (!idValido(id)) return null;
   try { return JSON.parse(await fs.readFile(path.join(PEDIDOS_DIR, id + ".json"), "utf8")); } catch { return null; }
 }
+/** Cambios a un mismo pedido, uno a la vez (cliente y tienda escribiendo al mismo tiempo no se pisan) */
+export const conPedido = <T>(id: string, fn: () => Promise<T>) => conCandado("pedido:" + id, fn);
+
 export async function savePedido(p: Pedido) {
-  await fs.writeFile(path.join(PEDIDOS_DIR, p.id + ".json"), JSON.stringify(p, null, 2));
+  await escribirSeguro(path.join(PEDIDOS_DIR, p.id + ".json"), JSON.stringify(p, null, 2));
 }
 export async function listPedidos(): Promise<Pedido[]> {
   let files: string[] = [];

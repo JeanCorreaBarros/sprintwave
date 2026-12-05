@@ -1,4 +1,5 @@
 import "server-only";
+import { escribirSeguro } from "./archivo";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DATA_DIR } from "./store";
@@ -20,7 +21,7 @@ export async function leerCambios(): Promise<CambioPrecio[]> {
 }
 async function guardar(items: CambioPrecio[]) {
   await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify({ items: items.slice(0, MAX) }));
+  await escribirSeguro(FILE, JSON.stringify({ items: items.slice(0, MAX) }));
 }
 export async function marcarVistos(k?: string) {
   await guardar((await leerCambios()).map((c) => (!k || c.k === k ? { ...c, visto: true } : c)));

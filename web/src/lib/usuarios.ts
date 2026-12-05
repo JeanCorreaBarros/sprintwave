@@ -1,4 +1,5 @@
 import "server-only";
+import { escribirSeguro } from "./archivo";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -17,7 +18,7 @@ export async function getUsuarios(): Promise<Usuario[]> {
 }
 export async function saveUsuarios(l: Usuario[]) {
   await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify({ usuarios: l }, null, 2));
+  await escribirSeguro(FILE, JSON.stringify({ usuarios: l }, null, 2));
 }
 export const sinClave = ({ salt: _s, hash: _h, ...u }: Usuario): UsuarioPanel => u;
 export const usuarioValido = (u: string) => /^[a-z0-9._-]{3,30}$/.test(u);

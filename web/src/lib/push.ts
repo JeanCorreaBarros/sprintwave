@@ -1,9 +1,10 @@
 import "server-only";
+import { escribirSeguro } from "./archivo";
 import fs from "node:fs/promises";
 import path from "node:path";
 import webpush from "web-push";
 import { DATA_DIR } from "./store";
-import { clienteToken, savePedido, type Pedido } from "./pedidos";
+import { clienteToken, savePedido, type Pedido, conPedido, getPedido } from "./pedidos";
 
 // Llaves VAPID de las notificaciones: se crean solas la primera vez y se guardan en data/ (no van al repositorio)
 const FILE = path.join(DATA_DIR, "vapid.json");
@@ -15,7 +16,7 @@ export async function vapid() {
   catch {
     cache = webpush.generateVAPIDKeys();
     await fs.mkdir(DATA_DIR, { recursive: true });
-    await fs.writeFile(FILE, JSON.stringify(cache));
+    await escribirSeguro(FILE, JSON.stringify(cache));
   }
   return cache!;
 }
@@ -42,6 +43,10 @@ export async function notificarCliente(p: Pedido, texto: string, tienda: string,
       if (code !== 404 && code !== 410) vivas.push(sub); // 404/410 = el cliente quitó el permiso
     }
   }
-  if (vivas.length !== p.push.length) await savePedido({ ...p, push: vivas });
+  if (vivas.length !== p.push.length) {
+    // se vuelve a leer el pedido para no borrar mensajes que llegaron mientras tanto
+    const vivos = new Set(vivas.map((s) => s.endpoint));
+    await conPedido(p.id, async () => { const x = await getPedido(p.id); if (x) await savePedido({ ...x, push: (x.push || []).filter((s) => vivos.has(s.endpoint)) }); });
+  }
   return enviados;
 }

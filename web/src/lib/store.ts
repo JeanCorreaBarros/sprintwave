@@ -1,4 +1,5 @@
 import "server-only";
+import { conCandado, escribirSeguro } from "./archivo";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { Ajustes, AjustesPublicos, Producto, ProductoPrivado } from "./types";
@@ -70,11 +71,14 @@ export async function getAjustes(): Promise<Ajustes> {
   const a = { ...DEFAULTS, ...(await readJSON<Partial<Ajustes>>(AJUSTES, {})) };
   return { ...a, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...a.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...a.mascota }, seo: { ...SEO_DEFAULT, ...a.seo }, politicas: { ...POLITICAS_DEFAULT, ...a.politicas } };
 }
-export async function saveAjustes(patch: Partial<Ajustes>): Promise<Ajustes> {
-  const a = { ...(await getAjustes()), ...patch };
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(AJUSTES, JSON.stringify(a, null, 2));
-  return a;
+export function saveAjustes(patch: Partial<Ajustes>): Promise<Ajustes> {
+  // un guardado a la vez: dos cambios al mismo tiempo no se pisan
+  return conCandado("ajustes", async () => {
+    const a = { ...(await getAjustes()), ...patch };
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    await escribirSeguro(AJUSTES, JSON.stringify(a, null, 2));
+    return a;
+  });
 }
 /** Lo único de los ajustes que llega al navegador del cliente */
 export function ajustesPublicos(a: Ajustes): AjustesPublicos {
@@ -102,7 +106,7 @@ export async function getProductosPrivados(): Promise<{ actualizado: string | nu
 }
 export async function saveProductosPrivados(data: { actualizado: string; tienda: string; productos: ProductoPrivado[] }) {
   await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(PRODUCTOS, JSON.stringify(data));
+  await escribirSeguro(PRODUCTOS, JSON.stringify(data));
 }
 /** Catálogo público: SIN link del proveedor y sin los productos ocultos */
 export async function getCatalogoPublico(): Promise<{ ajustes: AjustesPublicos; productos: Producto[]; actualizado: string | null }> {
