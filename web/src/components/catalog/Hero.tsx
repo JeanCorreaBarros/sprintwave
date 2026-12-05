@@ -54,12 +54,13 @@ function Textos({ s, grande }: { s: Slide; grande?: boolean }) {
   const lines = s.titulo.split("\n").filter(Boolean);
   return (
     <>
-      <h1 className={`font-display font-black leading-[0.95] ${grande ? "text-[50px] @3xl:text-8xl" : "text-[44px] @3xl:text-7xl"}`}>
+      {/* El título principal (h1) para Google lo pone la página; aquí va como subtítulo y solo si tiene texto */}
+      {lines.length > 0 && <h2 className={`font-display font-black leading-[0.95] ${grande ? "text-[50px] @3xl:text-8xl" : "text-[44px] @3xl:text-7xl"}`}>
         {lines.map((l, i) => (
           <motion.span key={i} className="block" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.15 + i * 0.1, duration: 0.6, ease: [0.2, 0.7, 0.3, 1] }}>{l}</motion.span>
         ))}
-      </h1>
+      </h2>}
       {s.texto && <motion.p className={`mt-2 max-w-md text-[15px] opacity-90 @3xl:text-lg ${s.alinear === "centro" ? "mx-auto" : s.alinear === "der" ? "ml-auto" : ""}`}
         initial={{ opacity: 0 }} animate={{ opacity: 0.9 }} transition={{ delay: 0.35 }}>{s.texto}</motion.p>}
     </>

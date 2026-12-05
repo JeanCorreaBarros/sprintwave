@@ -1,22 +1,28 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Inter } from "next/font/google";
 import "./globals.css";
-import { headers } from "next/headers";
-import { getAjustes } from "@/lib/store";
+import { ajustesPublicos, getAjustes } from "@/lib/store";
+import { descripcionSeo, palabrasSeo, tituloSeo } from "@/lib/seo";
+import { urlSitio } from "@/lib/sitio";
 
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight: ["500", "700", "800", "900"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const a = await getAjustes();
-  const h = await headers();
-  const host = h.get("x-forwarded-host") || h.get("host") || "localhost:3000";
-  const proto = h.get("x-forwarded-proto") || (host.startsWith("localhost") ? "http" : "https");
+  const a = ajustesPublicos(await getAjustes());
+  const titulo = tituloSeo(a), desc = descripcionSeo(a);
   return {
-    metadataBase: new URL(process.env.SITE_URL || `${proto}://${host}`),
-    title: { default: `${a.nombre} — Catálogo`, template: `%s · ${a.nombre}` },
-    description: a.eslogan,
-    icons: a.logo ? { icon: a.logo } : undefined,
+    metadataBase: new URL(await urlSitio()),
+    title: { default: titulo, template: `%s · ${a.nombre}` },
+    description: desc,
+    keywords: palabrasSeo(a),
+    applicationName: a.nombre,
+    icons: a.logo ? { icon: a.logo, apple: a.logo } : undefined,
+    openGraph: { type: "website", locale: "es_CO", siteName: a.nombre, title: titulo, description: desc, ...(a.logo ? { images: [{ url: a.logo }] } : {}) },
+    twitter: { card: "summary_large_image", title: titulo, description: desc },
+    robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
+    ...(a.seo?.google ? { verification: { google: a.seo.google } } : {}),
+    other: { "geo.region": "CO", ...(a.seo?.ciudades?.[0] ? { "geo.placename": a.seo.ciudades[0] } : {}) },
   };
 }
 

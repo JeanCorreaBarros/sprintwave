@@ -43,6 +43,8 @@ export type AjustesPublicos = {
   tablaTallas: [string, number][];
   portada: Portada;
   guiaTalla: GuiaTalla;
+  mascota: import("./mascota").Mascota;
+  seo: import("./seo").Seo;
 };
 
 /** Ayuda para elegir la talla: animación, banner en el inicio y alerta antes de enviar el pedido */

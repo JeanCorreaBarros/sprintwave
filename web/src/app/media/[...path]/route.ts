@@ -10,7 +10,7 @@ const MIME: Record<string, string> = { ".webp": "image/webp", ".png": "image/png
 export async function GET(_req: Request, ctx: RouteContext<"/media/[...path]">) {
   const parts = (await ctx.params).path;
   const rel = parts.join("/");
-  const allowed = /^(img|ai|hero)\/[\w.-]+\.(webp|png|jpe?g)$/i.test(rel) || /^cat\/[a-z0-9-]+\/[\w.-]+\.(webp|png|jpe?g)$/i.test(rel) || /^logo\.(png|jpe?g|webp|svg)$/i.test(rel);
+  const allowed = /^(img|ai|hero)\/[\w.-]+\.(webp|png|jpe?g)$/i.test(rel) || /^cat\/[a-z0-9-]+\/[\w.-]+\.(webp|png|jpe?g)$/i.test(rel) || /^(logo|mascota)\.(png|jpe?g|webp|svg)$/i.test(rel);
   if (!allowed) return new Response("No encontrado", { status: 404 });
   const file = path.join(DATA_DIR, rel);
   try {

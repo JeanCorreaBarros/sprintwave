@@ -24,6 +24,8 @@ export type Ctx = {
   base: string;
   /** "1 par" / "3 pares" en tenis, "1 artículo" / "3 artículos" en los demás */
   uni: (n: number) => string;
+  /** en las páginas por ciudad (/tenis/barranquilla) */
+  ciudad?: string;
 };
 
 export const CatalogCtx = createContext<Ctx | null>(null);

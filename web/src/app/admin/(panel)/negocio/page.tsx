@@ -6,10 +6,13 @@ import { api, useAdmin } from "@/components/admin/AdminData";
 import { Btn, Card, Field, inputCls, Page, Switch } from "@/components/admin/ui";
 import type { Beneficio, GuiaTalla } from "@/lib/types";
 import { GUIA_TALLA_DEFAULT } from "@/lib/guiaTalla";
+import { descripcionSeo, SEO_DEFAULT, slugCiudad, tituloSeo, type Seo } from "@/lib/seo";
+import { Etiquetas } from "@/components/admin/Etiquetas";
+import { ACCIONES, MASCOTA_DEFAULT, OPC_CADA, type AccionMascota, type Mascota } from "@/lib/mascota";
 import { linkRed, REDES, type Redes } from "@/lib/redes";
 import { IconoRed } from "@/components/catalog/RedesSociales";
 
-type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; beneficios: Beneficio[]; guiaTalla: GuiaTalla };
+type Form = { nombre: string; eslogan: string; heroTitulo: string; whatsapp: string; whatsappVisible: string; instagram: string; redes: Redes; colorPrincipal: string; colorFondo: string; beneficios: Beneficio[]; guiaTalla: GuiaTalla; mascota: Mascota; seo: Seo };
 const ICONOS = [["ruler", "📏 Regla"], ["camera", "📷 Cámara"], ["chat", "💬 Chat"], ["bag", "🛍️ Bolsa"], ["home", "🏠 Casa"]];
 
 export default function Negocio() {
@@ -18,11 +21,19 @@ export default function Negocio() {
   const [drag, setDrag] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, redes: A.redes || {}, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla } });
+    if (A && !f) setF({ nombre: A.nombre, eslogan: A.eslogan, heroTitulo: A.heroTitulo, whatsapp: A.whatsapp, whatsappVisible: A.whatsappVisible, instagram: A.instagram, redes: A.redes || {}, colorPrincipal: A.colorPrincipal, colorFondo: A.colorFondo, beneficios: A.beneficios, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...A.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...A.mascota }, seo: { ...SEO_DEFAULT, ...A.seo } });
   }, [A, f]);
   if (!A || !f) return null;
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
 
+  const setS = (p: Partial<Seo>) => set({ seo: { ...f.seo, ...p } });
+  const prev = { ...A, nombre: f.nombre, whatsappVisible: f.whatsappVisible, seo: f.seo };
+  const setM = (p: Partial<Mascota>) => set({ mascota: { ...f.mascota, ...p } });
+  const subirMascota = async (fl?: File | null) => {
+    if (!fl) return;
+    const fd = new FormData(); fd.append("mascota", fl);
+    try { const r = await api<{ imagen: string }>("/api/admin/mascota", fd); setM({ imagen: r.imagen }); await reload(); toast("Imagen de la mascota actualizada ✔"); } catch (e) { toast((e as Error).message, "err"); }
+  };
   const upload = async (fl?: File | null) => {
     if (!fl) return;
     const fd = new FormData(); fd.append("logo", fl);
@@ -86,6 +97,84 @@ export default function Negocio() {
               </motion.div>
             ))}
           </AnimatePresence>
+        </div>
+      </Card>
+
+      <Card title="🔎 Google (SEO)" className="mt-5">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid content-start gap-3">
+            <Field label="Ciudades donde vendes" hint="(Enter para agregar — salen en Google y cada una tiene su página)">
+              <Etiquetas value={f.seo.ciudades} onChange={(v) => setS({ ciudades: v })} placeholder="Barranquilla, Soledad, Malambo…" />
+            </Field>
+            <Field label="Título en Google" hint={`(vacío = automático · ${(f.seo.titulo || tituloSeo(prev)).length}/60)`}>
+              <input className={inputCls} value={f.seo.titulo} maxLength={70} placeholder={tituloSeo({ ...prev, seo: { ...f.seo, titulo: "" } })} onChange={(e) => setS({ titulo: e.target.value })} />
+            </Field>
+            <Field label="Descripción en Google" hint={`(vacío = automática · ${(f.seo.descripcion || descripcionSeo(prev)).length}/160)`}>
+              <textarea rows={3} className={inputCls} value={f.seo.descripcion} maxLength={170} placeholder={descripcionSeo({ ...prev, seo: { ...f.seo, descripcion: "" } })} onChange={(e) => setS({ descripcion: e.target.value })} />
+            </Field>
+            <Field label="Palabras clave extra" hint="(opcional)">
+              <Etiquetas value={f.seo.palabras} onChange={(v) => setS({ palabras: v })} placeholder="tenis baratos, tenis para mujer…" />
+            </Field>
+            <Field label="Verificación de Google Search Console" hint="(pega el código o la etiqueta meta que te da Google)">
+              <input className={inputCls} value={f.seo.google} onChange={(e) => setS({ google: e.target.value })} placeholder="google-site-verification…" />
+            </Field>
+          </div>
+          <div className="grid content-start gap-2">
+            <b className="text-sm">Así te vería la gente en Google</b>
+            <div className="rounded-2xl border border-neutral-200 bg-white p-4 font-[arial,sans-serif]">
+              <div className="text-[12px] text-neutral-600">{typeof window !== "undefined" ? location.host : "tu-tienda.com"}</div>
+              <div className="mt-0.5 line-clamp-1 text-[18px] leading-snug text-[#1a0dab]">{f.seo.titulo || tituloSeo(prev)}</div>
+              <div className="mt-1 line-clamp-2 text-[13px] leading-snug text-[#4d5156]">{f.seo.descripcion || descripcionSeo(prev)}</div>
+            </div>
+            {f.seo.ciudades.length > 0 && <>
+              <b className="mt-2 text-sm">Páginas por ciudad</b>
+              <div className="flex flex-wrap gap-1.5">{f.seo.ciudades.map((c) => <a key={c} href={`/tenis/${slugCiudad(c)}`} target="_blank" rel="noopener" className="rounded-full border border-neutral-200 px-2.5 py-1 text-xs font-semibold hover:bg-neutral-50">/tenis/{slugCiudad(c)}</a>)}</div>
+            </>}
+            <p className="mt-2 text-xs leading-relaxed text-neutral-500">
+              Para salir primero: 1) registra tu tienda en <b>Google Search Console</b> y envía <code>/sitemap.xml</code>; 2) crea tu <b>Perfil de Empresa en Google</b> (Maps) en tu ciudad con este link; 3) pon el link de la tienda en tu Instagram y TikTok; 4) pide reseñas en Google a tus clientes.
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      <Card title="🐻 Mascota de la tienda" className="mt-5" right={<Switch on={f.mascota.activo} onChange={(v) => setM({ activo: v })} label={f.mascota.activo ? "Encendida" : "Apagada"} />}>
+        <div className={`grid gap-5 lg:grid-cols-[220px_1fr] ${f.mascota.activo ? "" : "opacity-60"}`}>
+          <div className="grid content-start gap-2.5">
+            <div className="grid place-items-center rounded-2xl bg-[repeating-conic-gradient(#eee_0_25%,#fff_0_50%)_0_0/16px_16px] p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <motion.img src={f.mascota.imagen} alt="" className="h-36 object-contain drop-shadow" animate={{ y: [0, -6, 0] }} transition={{ duration: 2.6, repeat: Infinity }} />
+            </div>
+            <label className="cursor-pointer rounded-xl border border-neutral-200 py-2 text-center text-sm font-semibold hover:bg-neutral-50">
+              <Upload size={15} className="mr-1 inline" />Cambiar imagen
+              <input type="file" accept="image/png,image/webp,image/jpeg" className="hidden" onChange={(e) => subirMascota(e.target.files?.[0])} />
+            </label>
+            {f.mascota.imagen !== MASCOTA_DEFAULT.imagen && <button className="text-xs font-semibold text-neutral-500 underline"
+              onClick={async () => { try { await api("/api/admin/mascota", undefined, "DELETE"); setM({ imagen: MASCOTA_DEFAULT.imagen }); await reload(); toast("Volvió el oso original"); } catch (e) { toast((e as Error).message, "err"); } }}>Volver al oso original</button>}
+            <span className="text-[11.5px] text-neutral-500">Usa PNG o WEBP con fondo transparente para que flote bonito.</span>
+          </div>
+          <div className="grid content-start gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Nombre" hint="sale en la burbuja"><input className={inputCls} value={f.mascota.nombre} maxLength={30} onChange={(e) => setM({ nombre: e.target.value })} /></Field>
+              <Field label="Cada cuánto habla"><select className={inputCls} value={f.mascota.cada} onChange={(e) => setM({ cada: +e.target.value })}>{OPC_CADA.map((n) => <option key={n} value={n}>Cada {n} s</option>)}</select></Field>
+              <Field label="Lado"><select className={inputCls} value={f.mascota.lado} onChange={(e) => setM({ lado: e.target.value as Mascota["lado"] })}><option value="izq">Abajo a la izquierda</option><option value="der">Abajo a la derecha</option></select></Field>
+            </div>
+            <div className="flex items-center justify-between">
+              <b className="text-sm">Mensajes (se turnan)</b>
+              <Btn variant="ghost" className="!py-1.5" disabled={f.mascota.mensajes.length >= 12} onClick={() => setM({ mensajes: [...f.mascota.mensajes, { texto: "", accion: "" }] })}><Plus size={15} />Agregar</Btn>
+            </div>
+            <span className="-mt-2 text-[11.5px] text-neutral-500">Puedes usar <code>{"{tienda}"}</code>, <code>{"{promos}"}</code> (cuántas hay en promo), <code>{"{descuento}"}</code> (el mayor %) y <code>{"{catalogo}"}</code>. Los de promos no salen si no hay promos.</span>
+            <AnimatePresence initial={false}>
+              {f.mascota.mensajes.map((x, k) => (
+                <motion.div key={k} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 30 }} className="grid gap-2 sm:grid-cols-[1fr_190px_40px]">
+                  <input className={inputCls} value={x.texto} maxLength={160} placeholder="¡Hola! 👋 Bienvenido…" onChange={(e) => setM({ mensajes: f.mascota.mensajes.map((y, j) => (j === k ? { ...y, texto: e.target.value } : y)) })} />
+                  <select className={inputCls} value={x.accion} onChange={(e) => setM({ mensajes: f.mascota.mensajes.map((y, j) => (j === k ? { ...y, accion: e.target.value as AccionMascota } : y)) })}>
+                    {ACCIONES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                  </select>
+                  <button aria-label="Quitar mensaje" onClick={() => setM({ mensajes: f.mascota.mensajes.filter((_, j) => j !== k) })} className="grid place-items-center rounded-xl border border-neutral-200 text-neutral-400 hover:text-red-600"><Trash2 size={16} /></button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
         </div>
       </Card>
 

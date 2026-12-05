@@ -5,6 +5,8 @@ import type { Ajustes, AjustesPublicos, Producto, ProductoPrivado } from "./type
 import { PORTADA_DEFAULT } from "./portada";
 import { GUIA_TALLA_DEFAULT } from "./guiaTalla";
 import { generoAuto } from "./genero";
+import { MASCOTA_DEFAULT } from "./mascota";
+import { SEO_DEFAULT } from "./seo";
 import { aplicarPrecios, PRECIOS_DEFAULT } from "./pricing";
 
 /** Carpeta de datos: en Docker es /app/data (volumen); en desarrollo, ../data */
@@ -45,11 +47,13 @@ export const DEFAULTS: Ajustes = {
   tablaTallas: [["33", 22.5], ["34", 23], ["35", 23.5], ["36", 24], ["37", 24.5], ["38", 25],
     ["39", 26], ["40", 26.5], ["41", 27.5], ["42", 28.5], ["43", 29.5]],
   guiaTalla: GUIA_TALLA_DEFAULT,
+  mascota: MASCOTA_DEFAULT,
+  seo: SEO_DEFAULT,
   generos: {},
 };
 
 const PUBLIC_KEYS: (keyof AjustesPublicos)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible",
-  "instagram", "redes", "logo", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla"];
+  "instagram", "redes", "logo", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla", "mascota", "seo"];
 
 async function readJSON<T>(f: string, d: T): Promise<T> {
   try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return d; }
@@ -57,7 +61,7 @@ async function readJSON<T>(f: string, d: T): Promise<T> {
 
 export async function getAjustes(): Promise<Ajustes> {
   const a = { ...DEFAULTS, ...(await readJSON<Partial<Ajustes>>(AJUSTES, {})) };
-  return { ...a, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...a.guiaTalla } };
+  return { ...a, guiaTalla: { ...GUIA_TALLA_DEFAULT, ...a.guiaTalla }, mascota: { ...MASCOTA_DEFAULT, ...a.mascota }, seo: { ...SEO_DEFAULT, ...a.seo } };
 }
 export async function saveAjustes(patch: Partial<Ajustes>): Promise<Ajustes> {
   const a = { ...(await getAjustes()), ...patch };

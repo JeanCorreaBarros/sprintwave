@@ -12,6 +12,7 @@ import { ProductCard } from "./ProductCard";
 import { ComoMedir, ejemploTabla } from "./ComoMedir";
 import { RedesSociales } from "./RedesSociales";
 import { tallaPara } from "@/lib/guiaTalla";
+import { slugCiudad, unirCiudades } from "@/lib/seo";
 
 const ICONS: Record<string, typeof Ruler> = { ruler: Ruler, camera: Camera, chat: MessageCircle, bag: ShoppingBag, home: HomeIcon };
 
@@ -39,7 +40,7 @@ export function Head({ title, action, onAction }: { title: string; action?: stri
 
 // ---------- INICIO ----------
 export function HomeView() {
-  const { productos, A, go, openProduct } = useCatalog();
+  const { productos, A, go, openProduct, ciudad } = useCatalog();
   const avail = useMemo(() => productos.filter((p) => p.disponible), [productos]);
   const fotos = useMemo(() => avail.filter((p) => p.imagenes.length).slice(0, 8).map((p) => p.imagenes[0]), [avail]);
   const accion = (sl: Slide) => {
@@ -53,6 +54,8 @@ export function HomeView() {
   const brands = countBrands(avail);
   return (
     <div>
+      {ciudad ? <h1 className="mb-3 mt-4 font-display text-[22px] font-extrabold uppercase tracking-wide">Tenis en {ciudad}</h1>
+        : <h1 className="sr-only">{A.nombre}: tenis{A.seo?.ciudades?.length ? ` en ${unirCiudades(A.seo.ciudades)}` : ""}</h1>}
       <Hero portada={A.portada || PORTADA_DEFAULT} fotos={fotos} onTallas={() => go("sizes")} onAccion={accion}
         base={nuevaSlide({ id: "base", titulo: A.heroTitulo, texto: A.eslogan, boton: "Ver colección", tallas: true })} />
 
@@ -86,8 +89,35 @@ export function HomeView() {
           );
         })}
       </div>
+      <TextoSeo />
       <RedesSociales />
     </div>
+  );
+}
+
+/** Texto visible para Google (y útil para el cliente): ciudades, marcas, cómo pedir. Con links a cada ciudad. */
+function TextoSeo() {
+  const { A, productos, ciudad } = useCatalog();
+  const ciudades = A.seo?.ciudades || [];
+  if (!ciudades.length) return null;
+  const donde = ciudad || unirCiudades(ciudades);
+  const marcas = countBrands(productos.filter((p) => p.disponible)).slice(0, 6).map(([m]) => m);
+  const listaMarcas = marcas.length > 1 ? `${marcas.slice(0, -1).join(", ")} y ${marcas[marcas.length - 1]}` : marcas[0] || "";
+  return (
+    <section className="mt-8 rounded-3xl border border-line bg-card p-5">
+      <h2 className="font-display text-[19px] font-extrabold uppercase tracking-wide">Tienda de tenis en {donde}</h2>
+      <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+        En <b className="text-ink">{A.nombre}</b> encuentras tenis {listaMarcas} con fotos reales, tallas del 33 al 43 y promociones
+        todas las semanas. Haces tu pedido en minutos por WhatsApp{A.whatsappVisible ? ` (${A.whatsappVisible})` : ""} y te lo llevamos a domicilio en {donde}.
+      </p>
+      {ciudades.length > 1 && (
+        <nav aria-label="Tenis por ciudad" className="mt-3 flex flex-wrap gap-2">
+          {ciudades.map((c) => (
+            <a key={c} href={`/tenis/${slugCiudad(c)}`} className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${c === ciudad ? "border-ink bg-ink text-white" : "border-line"}`}>Tenis en {c}</a>
+          ))}
+        </nav>
+      )}
+    </section>
   );
 }
 
