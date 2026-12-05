@@ -3,7 +3,8 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type CartItem = { id: string; talla: string; qty: number };
-export type Cliente = { nombre: string; ciudad: string; direccion: string; nota: string };
+import { CLIENTE_VACIO, type Cliente } from "./cliente";
+export type { Cliente };
 
 type CartState = {
   items: CartItem[];
@@ -23,7 +24,7 @@ export const useCart = create<CartState>()(
   persist(
     (set) => ({
       items: [],
-      cliente: { nombre: "", ciudad: "", direccion: "", nota: "" },
+      cliente: { ...CLIENTE_VACIO },
       miTalla: null,
       bump: 0,
       add: (id, talla) => set((s) => {
@@ -38,6 +39,9 @@ export const useCart = create<CartState>()(
       setMiTalla: (t) => set({ miTalla: t }),
       doBump: () => set((s) => ({ bump: s.bump + 1 })),
     }),
-    { name: "catalogo-v2", skipHydration: true, partialize: (s) => ({ items: s.items, cliente: s.cliente, miTalla: s.miTalla }) },
+    { name: "catalogo-v2", skipHydration: true,
+      // datos guardados de versiones anteriores (sin celular) se completan con los campos nuevos
+      merge: (p, cur) => ({ ...cur, ...(p as object), cliente: { ...CLIENTE_VACIO, ...((p as { cliente?: object })?.cliente || {}) } }),
+      partialize: (s) => ({ items: s.items, cliente: s.cliente, miTalla: s.miTalla }) },
   ),
 );

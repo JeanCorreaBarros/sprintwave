@@ -1,11 +1,12 @@
 import type { AjustesPublicos } from "./types";
 import { cmTxt, money } from "./format";
+import { celularVisible } from "./cliente";
 import { loadImg } from "./promoCanvas";
 
 export type ReciboData = {
   id: string; fecha: string; pares: number; total: number; ahorro: number;
   items: { nombre: string; marca: string; talla: string; qty: number; precio: number; precioAntes: number | null; imagen: string }[];
-  cliente: { nombre: string; ciudad: string; direccion: string; nota: string };
+  cliente: { nombre: string; celular?: string; ciudad: string; direccion: string; nota: string };
 };
 
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
@@ -60,7 +61,7 @@ export async function drawRecibo(cv: HTMLCanvasElement, d: ReciboData, A: Ajuste
     ctx.fillStyle = "#fff"; rr(ctx, M, y, W - 2 * M, 160, 28); ctx.fill();
     ctx.fillStyle = "#77736b"; ctx.font = `700 22px ${T}`; ctx.letterSpacing = "4px"; ctx.fillText("CLIENTE", M + 32, y + 48); ctx.letterSpacing = "0px";
     ctx.fillStyle = INK; ctx.font = `800 34px ${T}`;
-    ctx.fillText(ellipsis(ctx, d.cliente.nombre || "—", W - 2 * M - 64), M + 32, y + 92);
+    ctx.fillText(ellipsis(ctx, (d.cliente.nombre || "—") + (d.cliente.celular ? `  ·  ${celularVisible(d.cliente.celular)}` : ""), W - 2 * M - 64), M + 32, y + 92);
     ctx.font = `500 26px ${T}`; ctx.fillStyle = "#555";
     const dir = [d.cliente.ciudad, d.cliente.direccion].filter(Boolean).join(" · ") + (d.cliente.nota ? `  —  ${d.cliente.nota}` : "");
     ctx.fillText(ellipsis(ctx, dir, W - 2 * M - 64), M + 32, y + 134);

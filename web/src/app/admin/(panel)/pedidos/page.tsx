@@ -7,13 +7,14 @@ import { api, costoPar, useAdmin } from "@/components/admin/AdminData";
 import { ImportPedido, type ResultadoImport } from "@/components/admin/ImportPedido";
 import { Btn, Card, inputCls, Page, Pill, Stat } from "@/components/admin/ui";
 import { ConfirmDialog } from "@/components/ui/Modal";
-import { money } from "@/lib/format";
+import { money, waUrl } from "@/lib/format";
+import { celularVisible } from "@/lib/cliente";
 
 type Estado = "nuevo" | "confirmado" | "pagado" | "enviado" | "entregado" | "cancelado";
 type Pedido = {
   id: string; fecha: string; estado: Estado; pares: number; total: number; ahorro: number; imagen: boolean; notaInterna?: string;
   items: { id: string; nombre: string; talla: string; qty: number; precio: number; imagen: string }[];
-  cliente: { nombre: string; ciudad: string; direccion: string; nota: string };
+  cliente: { nombre: string; celular?: string; ciudad: string; direccion: string; nota: string };
 };
 const ESTADOS: [Estado, string, string][] = [
   ["nuevo", "Nuevo", "bg-blue-100 text-blue-800"], ["confirmado", "Confirmado", "bg-violet-100 text-violet-800"],
@@ -47,7 +48,7 @@ export default function Pedidos() {
   };
 
   const visibles = (lista || []).filter((p) => (filtro === "todos" || p.estado === filtro) &&
-    (!q.trim() || `${p.id} ${p.cliente.nombre} ${p.cliente.ciudad} ${p.items.map((i) => i.nombre).join(" ")}`.toLowerCase().includes(q.toLowerCase())));
+    (!q.trim() || `${p.id} ${p.cliente.nombre} ${p.cliente.celular || ""} ${p.cliente.ciudad} ${p.items.map((i) => i.nombre).join(" ")}`.toLowerCase().includes(q.toLowerCase())));
   const activos = (lista || []).filter((p) => p.estado !== "cancelado");
   const nuevos = (lista || []).filter((p) => p.estado === "nuevo").length;
 
@@ -125,7 +126,15 @@ export default function Pedidos() {
                             <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-100 text-sm">
                               {p.items.map((i, k) => <li key={k} className="flex justify-between gap-2 px-3 py-2"><span>{i.nombre} · <b>T{i.talla}</b> x{i.qty}</span><b>{money(i.precio * i.qty)}</b></li>)}
                             </ul>
-                            {(p.cliente.direccion || p.cliente.nota) && <p className="text-sm text-neutral-600">{p.cliente.direccion}{p.cliente.nota ? ` · “${p.cliente.nota}”` : ""}</p>}
+                            <div className="grid gap-1 rounded-xl bg-neutral-50 p-3 text-sm">
+                              <p><b>{p.cliente.nombre || "Sin nombre"}</b>{p.cliente.celular ? <> · {celularVisible(p.cliente.celular)}</> : null}</p>
+                              {(p.cliente.ciudad || p.cliente.direccion) && <p className="text-neutral-600">{[p.cliente.ciudad, p.cliente.direccion].filter(Boolean).join(" · ")}</p>}
+                              {p.cliente.nota && <p className="italic text-neutral-500">“{p.cliente.nota}”</p>}
+                              {p.cliente.celular && (
+                                <a href={waUrl("57" + p.cliente.celular, `¡Hola ${p.cliente.nombre.split(" ")[0]}! Te escribo por tu pedido #${p.id} 👟`)} target="_blank"
+                                  className="mt-1 inline-flex w-fit items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Escribirle por WhatsApp</a>
+                              )}
+                            </div>
                             <textarea rows={2} defaultValue={p.notaInterna || ""} onBlur={(e) => e.target.value !== (p.notaInterna || "") && patch(p.id, { notaInterna: e.target.value })}
                               placeholder="Nota interna (solo tú la ves): guía de envío, pago recibido…" className={inputCls} />
                             <div className="flex flex-wrap gap-2">

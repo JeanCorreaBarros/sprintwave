@@ -1,7 +1,8 @@
 "use client";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, Check, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CAMPOS, celularVisible, validarCliente, type CampoCliente } from "@/lib/cliente";
 import { useCart } from "@/lib/cart";
 import { cmTxt, money, waUrl } from "@/lib/format";
 import { drawRecibo } from "@/lib/receiptCanvas";
@@ -34,7 +35,11 @@ export function BagView() {
   const lines = useBagLines();
   const { setQty, clear, cliente, setCliente, miTalla } = useCart();
   const [confirm, setConfirm] = useState(false);
-  const [openData, setOpenData] = useState(false);
+  const [verErrores, setVerErrores] = useState(false);
+  const [tocados, setTocados] = useState<Partial<Record<CampoCliente, boolean>>>({});
+  const form = useRef<HTMLDivElement>(null);
+  const errores = validarCliente(cliente);
+  const faltan = Object.keys(errores).length;
   const n = lines.reduce((a, l) => a + l.qty, 0);
   const total = lines.reduce((a, l) => a + l.precio * l.qty, 0);
   const before = lines.reduce((a, l) => a + (l.antes || l.precio) * l.qty, 0);
@@ -52,6 +57,16 @@ export function BagView() {
   const [orderSt, setOrderSt] = useState<OrderState>(null);
   const order = async () => {
     if (!lines.some((l) => l.ok)) return toast("No hay productos disponibles en tu pedido");
+    if (faltan) {
+      // Datos obligatorios: muestra qué falta, sacude el formulario y lleva al primer campo
+      setVerErrores(true);
+      toast(faltan === 1 ? "Te falta 1 dato para enviar tu pedido" : `Te faltan ${faltan} datos para enviar tu pedido`);
+      form.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      animate(form.current!, { x: [0, -10, 10, -6, 6, 0] }, { duration: 0.45 });
+      const primero = CAMPOS.find((c) => errores[c.k])?.k;
+      setTimeout(() => (form.current?.querySelector(`[name="${primero}"]`) as HTMLInputElement | null)?.focus({ preventScroll: true }), 350);
+      return;
+    }
     setOrderSt({ fase: "creando" });
     try {
       // 1) El servidor crea el pedido y recalcula precios/stock
@@ -72,7 +87,8 @@ export function BagView() {
       // 3) Mensaje corto y limpio; el link muestra el comprobante como vista previa
       const url = `${location.origin}/pedido/${ped.id}`;
       const lista = ped.items.map((it: { nombre: string; talla: string; qty: number }) => `• ${it.nombre} — Talla ${it.talla}${it.qty > 1 ? ` x${it.qty}` : ""}`).join("\n");
-      const msg = `¡Hola! 👋 Quiero hacer este pedido:
+      const cl = ped.cliente;
+      const msg = `¡Hola! 👋 Soy ${cl.nombre} y quiero hacer este pedido:
 
 🧾 *Pedido #${ped.id}*
 ${lista}
@@ -150,23 +166,45 @@ Comprobante: ${url}
             </div>
             <div className="flex items-center justify-between text-[17px]"><span>Total</span><Ticker value={total} className="text-2xl font-extrabold" /></div>
 
-            <div className="rounded-xl bg-bg">
-              <button onClick={() => setOpenData(!openData)} className="flex w-full items-center justify-between p-3.5 text-left text-sm font-semibold">
-                <span>📦 Tus datos para el envío <small className="font-normal text-muted">(opcional)</small></span>
-                <motion.span animate={{ rotate: openData ? 180 : 0 }}>⌄</motion.span>
-              </button>
-              <AnimatePresence initial={false}>
-                {openData && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                    <div className="grid gap-2 px-3.5 pb-3.5">
-                      {([["nombre", "Nombre", "name"], ["ciudad", "Ciudad", "address-level2"], ["direccion", "Dirección / barrio", "street-address"], ["nota", "Nota (ej: para regalo)", "off"]] as const).map(([k, ph, ac]) => (
-                        <input key={k} value={cliente[k]} onChange={(e) => setCliente({ [k]: e.target.value })} placeholder={ph} autoComplete={ac}
-                          className="h-11 rounded-xl border border-line bg-card px-3 outline-none focus:border-ink" />
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+            <div ref={form} className="rounded-xl bg-bg p-3.5">
+              <div className="mb-2.5 flex items-center justify-between text-sm font-semibold">
+                <span>📦 Tus datos para el envío</span>
+                <AnimatePresence mode="wait">
+                  {faltan ? (
+                    <motion.small key="f" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="font-medium text-muted">{CAMPOS.length - faltan}/{CAMPOS.length} completos</motion.small>
+                  ) : (
+                    <motion.small key="ok" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="flex items-center gap-1 font-semibold text-wa"><Check size={14} />Listo</motion.small>
+                  )}
+                </AnimatePresence>
+              </div>
+              <div className="grid gap-2.5">
+                {CAMPOS.map(({ k, label, ph, ac, tipo }) => {
+                  const err = (verErrores || tocados[k]) && errores[k];
+                  const ok = !errores[k] && cliente[k];
+                  return (
+                    <label key={k} className="grid gap-1">
+                      <span className="text-[12.5px] font-semibold">{label} <span className="text-sale">*</span></span>
+                      <span className="relative">
+                        <input name={k} value={cliente[k] ?? ""} placeholder={ph} autoComplete={ac} type={tipo || "text"} inputMode={tipo === "tel" ? "tel" : undefined}
+                          maxLength={k === "nota" ? 200 : k === "direccion" ? 160 : 80} aria-invalid={!!err}
+                          onChange={(e) => setCliente({ [k]: e.target.value })}
+                          onBlur={() => { setTocados((t) => ({ ...t, [k]: true })); if (k === "celular" && !errores.celular) setCliente({ celular: celularVisible(cliente.celular) }); }}
+                          className={`h-11 w-full rounded-xl border bg-card pl-3 pr-9 outline-none transition ${err ? "border-sale bg-red-50/60 focus:border-sale" : "border-line focus:border-ink"}`} />
+                        <AnimatePresence>
+                          {(err || ok) && (
+                            <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className={`absolute right-3 top-1/2 -translate-y-1/2 ${err ? "text-sale" : "text-wa"}`}>
+                              {err ? <AlertCircle size={17} /> : <Check size={17} />}
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                      </span>
+                      <AnimatePresence>
+                        {err && <motion.small initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden text-[12px] font-medium text-sale">{errores[k]}</motion.small>}
+                      </AnimatePresence>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
 
             <motion.button onClick={order} whileTap={{ scale: 0.97 }} whileHover={{ scale: 1.01 }}

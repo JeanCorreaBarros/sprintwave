@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/catalog/PrintButton";
 import { cmTxt, money } from "@/lib/format";
 import { getPedido } from "@/lib/pedidos";
+import { celularVisible } from "@/lib/cliente";
 import { getAjustes } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export default async function PedidoPage(props: PageProps<"/pedido/[id]">) {
         {(c.nombre || c.ciudad || c.direccion) && (
           <section className="border-b border-neutral-100 px-7 py-5 text-sm">
             <p className="text-[11px] font-bold uppercase tracking-[.2em] text-neutral-400">Cliente</p>
-            <p className="mt-1 text-base font-bold">{c.nombre || "—"}</p>
+            <p className="mt-1 text-base font-bold">{c.nombre || "—"}{c.celular ? <span className="font-medium text-neutral-500"> · {celularVisible(c.celular)}</span> : null}</p>
             <p className="text-neutral-600">{[c.ciudad, c.direccion].filter(Boolean).join(" · ")}</p>
             {c.nota && <p className="mt-1 italic text-neutral-500">“{c.nota}”</p>}
           </section>

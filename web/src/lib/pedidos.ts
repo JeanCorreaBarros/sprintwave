@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DATA_DIR, getCatalogoPublico } from "./store";
+import { limpiarCliente, validarCliente, type Cliente } from "./cliente";
 
 export const PEDIDOS_DIR = path.join(DATA_DIR, "pedidos");
 
@@ -16,7 +17,7 @@ export type Pedido = {
   pares: number;
   total: number;
   ahorro: number;
-  cliente: { nombre: string; ciudad: string; direccion: string; nota: string };
+  cliente: Cliente;
   imagen: boolean;
   notaInterna?: string;
 };
@@ -29,12 +30,14 @@ export function nuevoId(n = 8) {
 }
 export const idValido = (id: string) => /^[A-Z2-9]{8}$/.test(id);
 
-const clip = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 
 /** Crea el pedido recalculando TODO en el servidor (nunca se confía en precios del navegador) */
 export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string> }) {
   const raw = Array.isArray(input.items) ? input.items.slice(0, 30) : [];
   if (!raw.length) throw new Error("El pedido está vacío");
+  const cliente = limpiarCliente(input.cliente || {});
+  const errores = Object.values(validarCliente(cliente));
+  if (errores.length) throw new Error(`Completa tus datos: ${errores[0]}`);
   const { productos } = await getCatalogoPublico();
   const byId = new Map(productos.map((p) => [p.id, p]));
   const items: LineaPedido[] = [];
@@ -47,7 +50,6 @@ export async function crearPedido(input: { items?: { id: string; talla: string; 
     items.push({ id: p.id, nombre: p.nombre, marca: p.marca, modelo: p.modelo, talla: t.talla, qty, precio: t.precio, precioAntes: t.precioAntes, imagen: p.imagenes[0] || "" });
   }
   if (!items.length) throw new Error("Los productos ya no están disponibles");
-  const c = input.cliente || {};
   const pedido: Pedido = {
     id: nuevoId(),
     fecha: new Date().toISOString(),
@@ -56,7 +58,7 @@ export async function crearPedido(input: { items?: { id: string; talla: string; 
     pares: items.reduce((a, l) => a + l.qty, 0),
     total: items.reduce((a, l) => a + l.precio * l.qty, 0),
     ahorro: items.reduce((a, l) => a + ((l.precioAntes || l.precio) - l.precio) * l.qty, 0),
-    cliente: { nombre: clip(c.nombre, 80), ciudad: clip(c.ciudad, 60), direccion: clip(c.direccion, 160), nota: clip(c.nota, 200) },
+    cliente,
     imagen: false,
   };
   await fs.mkdir(PEDIDOS_DIR, { recursive: true });
