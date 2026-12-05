@@ -11,6 +11,7 @@ import { BagButton } from "./BagButton";
 import { useCatalog } from "./context";
 import { PromoModal, ShareModal } from "./ShareModals";
 import { ZoomViewer } from "./ZoomViewer";
+import { BotonMeGusta } from "./MeGusta";
 
 export function ProductSheet({ p, onClose }: { p: Producto | null; onClose: () => void }) {
   return (
@@ -27,7 +28,7 @@ export function ProductSheet({ p, onClose }: { p: Producto | null; onClose: () =
 }
 
 function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
-  const { A, CM, flyToCart, toast, productLink, catalogo, preciosTienda } = useCatalog();
+  const { A, CM, flyToCart, toast, productLink, catalogo, preciosTienda, master } = useCatalog();
   const miTalla = useCart((s) => s.miTalla);
   const [size, setSize] = useState<string | null>(() => p.tallas.find((t) => t.talla === miTalla && t.stock > 0)?.talla ?? null);
   const [slide, setSlide] = useState(0);
@@ -177,15 +178,18 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
               </motion.button>
               <div className="grid grid-cols-2 gap-2.5">
                 <motion.button whileTap={{ scale: 0.97 }} onClick={() => setShare(true)} className="flex h-[50px] items-center justify-center gap-2 rounded-xl border-[1.5px] border-ink font-semibold"><Share2 size={19} />Compartir</motion.button>
-                <motion.button whileTap={{ scale: 0.97 }} onClick={() => setPromo(true)} className="flex h-[50px] items-center justify-center gap-2 rounded-xl border-[1.5px] border-ink font-semibold"><ImageIcon size={19} />Crear imagen</motion.button>
+                {master
+                  ? <motion.button whileTap={{ scale: 0.97 }} onClick={() => setPromo(true)} title="Solo tú lo ves" className="flex h-[50px] items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-amber-500 bg-amber-50 font-semibold text-amber-900"><ImageIcon size={19} />Crear imagen</motion.button>
+                  : <BotonMeGusta id={p.id} onCambio={(on) => toast(on ? "❤️ Guardado en tus favoritos" : "Quitado de tus favoritos")} />}
               </div>
             </div>
             {p.descripcion && <p className="whitespace-pre-line text-sm leading-relaxed text-[#444]">{p.descripcion}</p>}
           </motion.div>
         </div>
       </div>
-      <ShareModal open={share} onClose={() => setShare(false)} p={p} onImage={() => { setShare(false); setPromo(true); }} />
-      <PromoModal open={promo} onClose={() => setPromo(false)} p={p} />
+      <ShareModal open={share} onClose={() => setShare(false)} p={p} onImage={master ? () => { setShare(false); setPromo(true); } : undefined} />
+      
+      {master && <PromoModal open={promo} onClose={() => setPromo(false)} p={p} />}
       <AnimatePresence>
         {zoom && <ZoomViewer fotos={p.imagenes} inicio={slide} alt={p.nombre} onClose={(i) => {
           setZoom(false);

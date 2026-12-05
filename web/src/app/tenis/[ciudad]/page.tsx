@@ -5,7 +5,7 @@ import { JsonLd } from "@/components/catalog/JsonLd";
 import { getTienda } from "@/lib/catalogos";
 import { ldTienda, slugCiudad } from "@/lib/seo";
 import { urlSitio } from "@/lib/sitio";
-import { preciosTiendaAdmin } from "@/lib/preciosAdmin";
+import { esMaster, preciosTiendaAdmin } from "@/lib/preciosAdmin";
 
 export const dynamic = "force-dynamic";
 
@@ -28,5 +28,5 @@ export async function generateMetadata(props: PageProps<"/tenis/[ciudad]">): Pro
 export default async function TenisCiudad(props: PageProps<"/tenis/[ciudad]">) {
   const d = await datos((await props.params).ciudad);
   if (!d) notFound();
-  return <><JsonLd data={ldTienda(d.t.ajustes, await urlSitio(), d.t.productos, d.ciudad)} /><CatalogApp {...d.t} ciudad={d.ciudad} preciosTienda={await preciosTiendaAdmin()} /></>;
+  return <><JsonLd data={ldTienda(d.t.ajustes, await urlSitio(), d.t.productos, d.ciudad)} /><CatalogApp {...d.t} ciudad={d.ciudad} preciosTienda={await preciosTiendaAdmin()} master={await esMaster()} /></>;
 }

@@ -17,3 +17,8 @@ export async function preciosTiendaAdmin(): Promise<PreciosTienda | null> {
     out[p.id] = { tienda: p.precio, antes: p.precioAntes, tallas: Object.fromEntries(p.tallas.map((t) => [t.talla, t.precio])) };
   return out;
 }
+
+/** ¿El que abre la tienda es el dueño (master) con sesión iniciada? */
+export async function esMaster(): Promise<boolean> {
+  return !!(await sesion())?.master;
+}

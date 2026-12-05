@@ -15,7 +15,7 @@ export function useShareText() {
     `👟 ${p.nombre} — ${money(p.precio)}${p.precioAntes ? ` (antes ${money(p.precioAntes)})` : ""}\n📏 Tallas: ${inStock(p).map((x) => x.talla).join(" · ")}\n📲 Pide por WhatsApp ${A.whatsappVisible || A.whatsapp}`;
 }
 
-export function ShareModal({ open, onClose, p, onImage }: { open: boolean; onClose: () => void; p: Producto; onImage: () => void }) {
+export function ShareModal({ open, onClose, p, onImage }: { open: boolean; onClose: () => void; p: Producto; onImage?: () => void }) {
   const { productLink, toast } = useCatalog();
   const text = useShareText()(p);
   const url = productLink(p.id);
@@ -37,9 +37,9 @@ export function ShareModal({ open, onClose, p, onImage }: { open: boolean; onClo
         <motion.button initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }} whileTap={{ scale: 0.9 }}
           onClick={async () => { try { await navigator.clipboard.writeText(text + "\n" + url); toast("Link copiado ✔"); } catch { toast("No se pudo copiar"); } }}
           className="flex flex-col items-center gap-1.5 text-xs"><span className="grid size-14 place-items-center rounded-full bg-neutral-600 text-white"><Link2 /></span>Copiar link</motion.button>
-        <motion.button initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} whileTap={{ scale: 0.9 }}
+        {onImage && <motion.button initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} whileTap={{ scale: 0.9 }}
           onClick={onImage} className="flex flex-col items-center gap-1.5 text-center text-xs">
-          <span className="grid size-14 place-items-center rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 text-white"><ImageIcon /></span>Imagen para Estado / IG</motion.button>
+          <span className="grid size-14 place-items-center rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 text-white"><ImageIcon /></span>Imagen para Estado / IG</motion.button>}
       </div>
     </Modal>
   );

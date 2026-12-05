@@ -27,6 +27,8 @@ export type Ctx = {
   /** en las páginas por ciudad (/tenis/barranquilla) */
   ciudad?: string;
   /** solo si el dueño está conectado: precio original de la tienda (nunca llega a un cliente) */
+  /** el dueño con sesión iniciada (herramientas como "Crear imagen") */
+  master: boolean;
   preciosTienda: import("@/lib/preciosAdmin").PreciosTienda | null;
 };
 

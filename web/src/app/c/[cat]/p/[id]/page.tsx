@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { esMaster } from "@/lib/preciosAdmin";
 import { CatalogApp } from "@/components/catalog/CatalogApp";
 import { getTienda } from "@/lib/catalogos";
 import { metaProducto } from "@/lib/metaProducto";
@@ -21,5 +22,5 @@ export default async function ProductoCatalogo(props: PageProps<"/c/[cat]/p/[id]
   if (!t) notFound();
   const p = t.productos.find((x) => x.id === decodeURIComponent(id));
   const url = await urlSitio();
-  return <>{p && <JsonLd data={ldProducto(t.ajustes, url, p, `${url}/c/${cat}/p/${id}`)} />}<CatalogApp {...t} initialProductId={decodeURIComponent(id)} /></>;
+  return <>{p && <JsonLd data={ldProducto(t.ajustes, url, p, `${url}/c/${cat}/p/${id}`)} />}<CatalogApp {...t} initialProductId={decodeURIComponent(id)} master={await esMaster()} /></>;
 }
