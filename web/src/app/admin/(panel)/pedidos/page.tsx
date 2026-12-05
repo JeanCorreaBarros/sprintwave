@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { BellOff, BellRing, Calculator, Receipt, ExternalLink, Image as ImageIcon, Loader2, MessageCircle, RefreshCw, Search, Send, Trash2 } from "lucide-react";
+import { BellOff, BellRing, Calculator, Check, Pencil, X, Receipt, ExternalLink, Image as ImageIcon, Loader2, MessageCircle, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, costoPar, useAdmin } from "@/components/admin/AdminData";
@@ -40,6 +40,8 @@ export default function Pedidos() {
   const router = useRouter();
   const [lista, setLista] = useState<Pedido[] | null>(null);
   const [q, setQ] = useState("");
+  // desde Clientes: /admin/pedidos?q=ID abre la búsqueda de ese pedido
+  useEffect(() => { const x = new URLSearchParams(location.search).get("q"); if (x) setQ(x); }, []);
   const [filtro, setFiltro] = useState<Estado | "todos">("todos");
   const [borrar, setBorrar] = useState<Pedido | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
@@ -212,15 +214,7 @@ export default function Pedidos() {
                             <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-100 text-sm">
                               {p.items.map((i, k) => <li key={k} className="flex justify-between gap-2 px-3 py-2"><span>{i.nombre} · <b>T{i.talla}</b> x{i.qty}</span><b>{money(i.precio * i.qty)}</b></li>)}
                             </ul>
-                            <div className="grid gap-1 rounded-xl bg-neutral-50 p-3 text-sm">
-                              <p><b>{p.cliente.nombre || "Sin nombre"}</b>{p.cliente.celular ? <> · {celularVisible(p.cliente.celular)}</> : null}</p>
-                              {(p.cliente.ciudad || p.cliente.direccion) && <p className="text-neutral-600">{[p.cliente.ciudad, p.cliente.direccion].filter(Boolean).join(" · ")}</p>}
-                              {p.cliente.nota && <p className="italic text-neutral-500">“{p.cliente.nota}”</p>}
-                              {p.cliente.celular && (
-                                <a href={waUrl("57" + p.cliente.celular, `¡Hola ${p.cliente.nombre.split(" ")[0]}! Te escribo por tu pedido #${p.id} 👟`)} target="_blank"
-                                  className="mt-1 inline-flex w-fit items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Escribirle por WhatsApp</a>
-                              )}
-                            </div>
+                            <ClienteEditable p={p} guardar={(cliente) => patch(p.id, { cliente })} />
                             <MensajesPedido p={p} master={master} />
                             <ChatAdmin p={p} alEnviar={(np) => setLista((l) => l && l.map((x) => (x.id === np.id ? np : x)))} />
                             <textarea rows={2} defaultValue={p.notaInterna || ""} onBlur={(e) => e.target.value !== (p.notaInterna || "") && patch(p.id, { notaInterna: e.target.value })}
@@ -301,6 +295,58 @@ function ChatAdmin({ p, alEnviar }: { p: Pedido; alEnviar: (p: Pedido) => void }
           placeholder="Responder al cliente (le llega a su navegador)…" className={inputCls + " min-h-[42px] flex-1 resize-none"} />
         <Btn onClick={enviar} disabled={!txt.trim() || enviando}>{enviando ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}Enviar</Btn>
       </div>
+    </div>
+  );
+}
+
+/** Datos del cliente del pedido, con botón para corregirlos */
+const CAMPOS_CLI: [keyof Pedido["cliente"], string, string][] = [
+  ["nombre", "Nombre", "Ej: Laura Gómez"], ["celular", "Celular (WhatsApp)", "300 123 4567"],
+  ["ciudad", "Ciudad", "Ej: Popayán"], ["direccion", "Dirección y barrio", "Cra 5 #10-20, Centro"], ["nota", "Nota del cliente", "Opcional"],
+];
+function ClienteEditable({ p, guardar }: { p: Pedido; guardar: (c: Pedido["cliente"]) => Promise<void> }) {
+  const [edit, setEdit] = useState(false);
+  const [f, setF] = useState(p.cliente);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!edit) setF(p.cliente); }, [p.cliente, edit]);
+  const cel = (f.celular || "").replace(/D/g, "").replace(/^57(?=3d{9}$)/, "");
+  const celMal = !!f.celular && !/^3d{9}$/.test(cel);
+  const ok = async () => {
+    if (celMal) return;
+    setBusy(true);
+    try { await guardar({ ...f, celular: cel }); setEdit(false); } finally { setBusy(false); }
+  };
+  if (edit) return (
+    <div className="grid gap-2 rounded-xl border-2 border-neutral-900 bg-white p-3 text-sm">
+      <b className="text-[13px]">✏️ Editar datos del cliente</b>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {CAMPOS_CLI.map(([k, label, ph]) => (
+          <label key={k} className={`grid gap-1 text-[12px] font-semibold text-neutral-600 ${k === "direccion" || k === "nota" ? "sm:col-span-2" : ""}`}>
+            {label}
+            <input value={f[k] || ""} placeholder={ph} inputMode={k === "celular" ? "tel" : undefined} onChange={(e) => setF({ ...f, [k]: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && ok()} className={`${inputCls} py-2 ${k === "celular" && celMal ? "border-red-400" : ""}`} />
+            {k === "celular" && celMal && <small className="font-medium text-red-600">Debe ser un celular de 10 dígitos que empiece por 3</small>}
+          </label>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Btn onClick={ok} disabled={busy || celMal}><Check size={16} />{busy ? "Guardando…" : "Guardar"}</Btn>
+        <Btn variant="ghost" onClick={() => setEdit(false)}><X size={16} />Cancelar</Btn>
+      </div>
+      <p className="text-[11.5px] text-neutral-500">También se actualiza en tu base de Clientes.</p>
+    </div>
+  );
+  return (
+    <div className="relative grid gap-1 rounded-xl bg-neutral-50 p-3 pr-24 text-sm">
+      <button onClick={() => setEdit(true)} className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-neutral-600 hover:bg-neutral-200"><Pencil size={13} />Editar</button>
+      <p><b>{p.cliente.nombre || "Sin nombre"}</b>{p.cliente.celular ? <> · {celularVisible(p.cliente.celular)}</> : null}</p>
+      {(p.cliente.ciudad || p.cliente.direccion) && <p className="text-neutral-600">{[p.cliente.ciudad, p.cliente.direccion].filter(Boolean).join(" · ")}</p>}
+      {p.cliente.nota && <p className="italic text-neutral-500">“{p.cliente.nota}”</p>}
+      {!p.cliente.nombre && <button onClick={() => setEdit(true)} className="w-fit text-xs font-semibold text-amber-700 underline">Faltan datos: complétalos aquí</button>}
+      {p.cliente.celular && (
+        <a href={waUrl("57" + p.cliente.celular, `¡Hola ${p.cliente.nombre.split(" ")[0]}! Te escribo por tu pedido #${p.id} 👟`)} target="_blank"
+          className="mt-1 inline-flex w-fit items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Escribirle por WhatsApp</a>
+      )}
     </div>
   );
 }

@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { puedeVer, sesion } from "@/lib/guard";
 import { getPedido, listPedidos, PEDIDOS_DIR, savePedido, type EstadoPedido } from "@/lib/pedidos";
+import { limpiarCliente } from "@/lib/cliente";
+import { registrarCliente } from "@/lib/clientes";
 
 export const dynamic = "force-dynamic";
 
@@ -19,13 +21,16 @@ export async function GET(req: Request) {
 const ESTADOS: EstadoPedido[] = ["nuevo", "confirmado", "pagado", "enviado", "entregado", "cancelado"];
 export async function PATCH(req: Request) {
   const s = await sesion(); if (!s) return Response.json({ error: "No autorizado" }, { status: 401 });
-  const { id, estado, notaInterna, leido } = await req.json();
+  const { id, estado, notaInterna, leido, cliente } = await req.json();
   const p = await getPedido(String(id));
   if (!p || !puedeVer(s, p.catalogo || "tenis")) return Response.json({ error: "No encontrado" }, { status: 404 });
   if (estado && ESTADOS.includes(estado)) p.estado = estado;
   if (typeof notaInterna === "string") p.notaInterna = notaInterna.slice(0, 500);
   if (leido) p.leidoTienda = (p.mensajes || []).length;
+  // corregir los datos del cliente (nombre, celular, dirección…)
+  if (cliente && typeof cliente === "object") p.cliente = limpiarCliente({ ...p.cliente, ...cliente });
   await savePedido(p);
+  if (cliente && typeof cliente === "object") await registrarCliente(p).catch(() => {});
   return Response.json({ ok: true });
 }
 

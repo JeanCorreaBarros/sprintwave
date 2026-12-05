@@ -1,4 +1,5 @@
 import { clienteToken, crearPedido, uploadToken } from "@/lib/pedidos";
+import { registrarCliente } from "@/lib/clientes";
 import { contarPedido } from "@/lib/visitas";
 import { avisarAdmin } from "@/lib/adminPush";
 import { money } from "@/lib/format";
@@ -18,6 +19,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const pedido = await crearPedido(body);
     contarPedido().catch(() => {});
+    registrarCliente(pedido).catch(() => {});
     avisarAdmin("pedidos", `🛍️ Nuevo pedido #${pedido.id} · ${money(pedido.total)}`,
       `${pedido.cliente.nombre || "Cliente"}${pedido.cliente.ciudad ? " (" + pedido.cliente.ciudad + ")" : ""} · ${pedido.pares} ${pedido.catalogo && pedido.catalogo !== "tenis" ? `artículo${pedido.pares > 1 ? "s" : ""} · ${pedido.catalogo}` : `par${pedido.pares > 1 ? "es" : ""}`}`, "/admin/pedidos");
     return Response.json({ pedido, token: uploadToken(pedido.id), clave: clienteToken(pedido.id) });
