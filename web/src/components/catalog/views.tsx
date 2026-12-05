@@ -6,6 +6,7 @@ import { useCart } from "@/lib/cart";
 import { cmTxt, norm, pct, waUrl } from "@/lib/format";
 import type { Producto } from "@/lib/types";
 import { useCatalog } from "./context";
+import { mezclar, useSemillaVisita } from "./mezcla";
 import { Hero } from "./Hero";
 import { nuevaSlide, PORTADA_DEFAULT, type Slide } from "@/lib/portada";
 import { ProductCard } from "./ProductCard";
@@ -134,6 +135,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
   const miTalla = useCart((s) => s.miTalla);
   const setMiTalla = useCart((s) => s.setMiTalla);
   const [limit, setLimit] = useState(24);
+  const semilla = useSemillaVisita();
   const brands = useMemo(() => countBrands(productos.filter((p) => p.disponible)), [productos]);
   const generos = useMemo(() => GENEROS.filter(([g]) => productos.some((p) => p.genero === g)), [productos]);
 
@@ -150,12 +152,13 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
       if (words.length) { const h = norm(`${p.nombre} ${p.marca} ${p.modelo} ${p.categoria || ""}`); if (!words.every((w) => h.includes(w))) return false; }
       return true;
     });
+    if (f.sort === "mix") l = mezclar(l, semilla);
     if (f.sort === "low") l = [...l].sort((a, b) => a.precio - b.precio);
     if (f.sort === "high") l = [...l].sort((a, b) => b.precio - a.precio);
     if (f.sort === "off") l = [...l].sort((a, b) => pct(b) - pct(a));
     if (f.sort === "az") l = [...l].sort((a, b) => a.nombre.localeCompare(b.nombre));
     return l;
-  }, [productos, f, miTalla]);
+  }, [productos, f, miTalla, semilla]);
 
   const Chip = ({ on, children, onClick, id }: { on: boolean; children: React.ReactNode; onClick: () => void; id: string }) => (
     <button onClick={onClick} className={`relative flex-none rounded-full border px-3.5 py-2 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${on ? "border-ink text-white" : "border-line bg-card"}`}>
@@ -208,7 +211,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
           <Toggle on={f.stock} label="Solo disponibles" onClick={() => setF({ stock: !f.stock })} />
           <Toggle on={f.promo} label="Promo" onClick={() => setF({ promo: !f.promo })} />
           <select value={f.sort} onChange={(e) => setF({ sort: e.target.value })} className="ml-auto rounded-lg border border-line bg-card px-2.5 py-1.5 text-[13px]">
-            <option value="new">Más nuevos</option><option value="off">Mayor descuento</option>
+            <option value="mix">Para ti</option><option value="new">Más nuevos</option><option value="off">Mayor descuento</option>
             <option value="low">Menor precio</option><option value="high">Mayor precio</option><option value="az">A–Z</option>
           </select>
         </div>
