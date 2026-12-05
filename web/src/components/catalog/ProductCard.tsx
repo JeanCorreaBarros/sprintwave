@@ -12,29 +12,24 @@ export function ProductCard({ p, i = 0 }: { p: Producto; i?: number }) {
   const miTalla = useCart((s) => s.miTalla);
   const off = pct(p);
   return (
-    <motion.article
-      layout="position"
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "40px" }}
-      transition={{ duration: 0.45, delay: (i % 4) * 0.05, ease: [0.2, 0.7, 0.3, 1] }}
-      whileHover={{ y: -4 }}
+    // Sin animación de entrada ni "layout": en el celular hacían que los productos se movieran hacia arriba al hacer scroll.
+    // El efecto de levantar la tarjeta queda solo en equipos con mouse (hover real).
+    <article
+      data-i={i}
       onClick={() => openProduct(p.id)}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-line bg-card transition-shadow hover:shadow-xl"
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-line bg-card transition-[transform,box-shadow] duration-200 [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-xl"
     >
       <div className="relative aspect-[3/4] overflow-hidden bg-soft">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img data-fly-src src={p.imagenes[0]} alt={p.nombre} loading="lazy"
-          className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          decoding="async" className="size-full object-cover transition-transform duration-500 [@media(hover:hover)]:group-hover:scale-105" />
         {!p.disponible ? (
           <span className="absolute left-2 top-2 rounded-md bg-neutral-600 px-2 py-1 text-[11px] font-bold text-white">Agotado</span>
         ) : off ? (
-          <motion.span initial={{ scale: 0, rotate: -12 }} whileInView={{ scale: 1, rotate: 0 }} viewport={{ once: true }}
-            transition={{ type: "spring", delay: 0.2 }}
-            className="absolute left-2 top-2 rounded-md bg-sale px-2 py-1 text-[11px] font-bold text-white">-{off}% OFF</motion.span>
+          <span className="absolute left-2 top-2 rounded-md bg-sale px-2 py-1 text-[11px] font-bold text-white">-{off}% OFF</span>
         ) : null}
         {p.disponible && (
-          <motion.button aria-label={`Agregar ${p.nombre}`} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.85 }}
+          <motion.button aria-label={`Agregar ${p.nombre}`} whileTap={{ scale: 0.85 }}
             onClick={(e) => { e.stopPropagation(); openQuick(p.id); }}
             className="absolute bottom-2 right-2 grid size-10 place-items-center rounded-full bg-ink text-white shadow-lg">
             <Plus size={22} />
@@ -63,6 +58,6 @@ export function ProductCard({ p, i = 0 }: { p: Producto; i?: number }) {
           ))}
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }

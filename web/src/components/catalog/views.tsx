@@ -24,7 +24,7 @@ export function countBrands(list: Producto[]) {
 
 export function Rail({ items }: { items: Producto[] }) {
   return (
-    <div className="no-scrollbar -mx-4 grid snap-x snap-mandatory auto-cols-[46%] grid-flow-col gap-3 overflow-x-auto px-4 pb-2 md:auto-cols-[23%]">
+    <div className="no-scrollbar -mx-4 grid snap-x snap-proximity auto-cols-[46%] grid-flow-col gap-3 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 pb-2 md:auto-cols-[23%]">
       {items.map((p, i) => <div key={p.id} className="snap-start"><ProductCard p={p} i={i} /></div>)}
     </div>
   );
@@ -70,7 +70,7 @@ export function HomeView() {
       <div className="grid grid-cols-3 gap-2.5 md:grid-cols-6">
         {brands.map(([b, n], i) => (
           <motion.button key={b} onClick={() => go("shop", { brand: b })}
-            initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}
+            initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}
             transition={{ delay: i * 0.03 }} whileHover={{ y: -3 }} whileTap={{ scale: 0.95 }}
             className="rounded-2xl border border-line bg-card px-1.5 py-4 font-display text-[12.5px] font-extrabold uppercase tracking-wider">
             {b}<small className="mt-0.5 block font-sans font-medium normal-case tracking-normal text-muted">{n} ref.</small>
@@ -81,7 +81,7 @@ export function HomeView() {
         {A.beneficios.map((b, i) => {
           const I = ICONS[b.icono] || MessageCircle;
           return (
-            <motion.div key={i} initial={{ opacity: 0, x: -16 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }}
+            <motion.div key={i} initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }}
               className="flex items-center gap-3.5 rounded-2xl border border-line bg-card p-3.5">
               <span className="grid size-11 shrink-0 place-items-center rounded-full bg-soft"><I size={20} /></span>
               <p><strong className="block text-sm">{b.titulo}</strong><span className="text-[13px] text-muted">{b.texto}</span></p>
@@ -215,11 +215,9 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
         </motion.p>
       </div>
       {list.length ? (
-        <motion.div layout className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
-          <AnimatePresence mode="popLayout">
-            {list.slice(0, limit).map((p, i) => <ProductCard key={p.id} p={p} i={i} />)}
-          </AnimatePresence>
-        </motion.div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
+          {list.slice(0, limit).map((p, i) => <ProductCard key={p.id} p={p} i={i} />)}
+        </div>
       ) : (
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-14 text-center text-muted">
           No hay productos con esos filtros.<br />Prueba con otra talla, categoría o marca.
@@ -240,7 +238,7 @@ function BannerTalla() {
   const { A, go } = useCatalog();
   const g = A.guiaTalla, ej = ejemploTabla(A.tablaTallas);
   return (
-    <motion.button onClick={() => go("sizes")} initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+    <motion.button onClick={() => go("sizes")} initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}
       whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}
       className="mt-6 grid w-full grid-cols-[1fr_auto] items-center gap-3 overflow-hidden rounded-3xl bg-ink p-4 text-left text-white md:p-5">
       <span>

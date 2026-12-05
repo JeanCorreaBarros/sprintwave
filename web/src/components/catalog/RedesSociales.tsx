@@ -36,14 +36,14 @@ export function RedesSociales() {
   const redes = useRedes();
   if (!redes.length) return null;
   return (
-    <motion.section initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+    <motion.section initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}
       className="mb-4 mt-8 rounded-3xl border border-line bg-card p-5 text-center">
       <h2 className="font-display text-[21px] font-extrabold uppercase tracking-wide">Síguenos</h2>
       <p className="mt-0.5 text-[13px] text-muted">Novedades, promos y lanzamientos primero en nuestras redes.</p>
       <div className="mt-4 flex flex-wrap justify-center gap-2.5">
         {redes.map((r, i) => (
           <motion.a key={r.id} href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`${r.nombre} ${r.etiqueta}`}
-            initial={{ opacity: 0, scale: 0.8 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }}
+            initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }}
             whileHover={{ y: -3 }} whileTap={{ scale: 0.94 }}
             className="flex min-w-[96px] flex-col items-center gap-1.5 rounded-2xl border border-line px-3 py-3">
             <span className="grid size-11 place-items-center rounded-full text-white" style={{ background: r.color }}><IconoRed id={r.id} /></span>

@@ -74,7 +74,7 @@ export function HomeModa() {
         <Head title="Compra por categoría" />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {porCategoria.map(([c, l], i) => (
-            <motion.button key={c} onClick={() => go("shop", { cat: c })} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
+            <motion.button key={c} onClick={() => go("shop", { cat: c })} initial={{ opacity: 0 }} whileInView={{ opacity: 1 }}
               viewport={{ once: true }} transition={{ delay: i * 0.06 }} whileHover={{ y: -4 }}
               className={`group relative aspect-[4/5] overflow-hidden bg-soft text-left ${e.marco}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
