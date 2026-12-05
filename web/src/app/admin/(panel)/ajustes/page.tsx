@@ -3,6 +3,7 @@ import { KeyRound, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/AdminData";
 import { Btn, Card, Field, inputCls, Page, Pill } from "@/components/admin/ui";
+import { ZonasDomicilio } from "@/components/admin/ZonasDomicilio";
 
 export default function Ajustes() {
   const { A, save, toast } = useAdmin();
@@ -30,6 +31,7 @@ export default function Ajustes() {
             <Field label="Lo que le cobras al cliente"><input type="number" step={1000} className={inputCls} value={f.cobroEnvio} onChange={num("cobroEnvio")} /></Field>
           </div>
         </Card>
+        <ZonasDomicilio />
         <Card title={<><KeyRound size={17} />Inteligencia artificial (OpenAI)</>} right={A.openaiConfigurada ? <Pill tone="green">Conectada {A.openaiKeyFinal}</Pill> : <Pill tone="red">Sin configurar</Pill>} className="lg:col-span-2">
           {A.openaiDesdeEnv ? (
             <p className="text-sm text-neutral-600">La llave viene del archivo <code className="rounded bg-neutral-100 px-1">.env</code> (OPENAI_API_KEY). Para cambiarla edita ese archivo y reinicia.</p>

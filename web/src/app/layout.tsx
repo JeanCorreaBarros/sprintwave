@@ -17,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description: desc,
     keywords: palabrasSeo(a),
     applicationName: a.nombre,
-    icons: a.logo ? { icon: a.logo, apple: a.logo } : undefined,
+    // pestaña del navegador: WS negro con letras blancas (tienda y panel)
+    icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/favicon.ico", sizes: "16x16 32x32 48x48" }], apple: a.logo || "/icon-192.png" },
     openGraph: { type: "website", locale: "es_CO", siteName: a.nombre, title: titulo, description: desc, ...(a.logo ? { images: [{ url: a.logo }] } : {}) },
     twitter: { card: "summary_large_image", title: titulo, description: desc },
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },

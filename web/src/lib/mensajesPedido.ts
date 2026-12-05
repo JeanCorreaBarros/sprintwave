@@ -29,6 +29,9 @@ export const MENSAJES_DEFAULT: PlantillaMensaje[] = [
 
 📦 Los pedidos se realizan los días {dia} y tienen un tiempo de entrega aproximado de *{min} a {max} días hábiles*.
 
+🚚 *Domicilio a {zona}:* {domicilio}
+💰 *Total con domicilio:* {total_domicilio}
+
 💳 *Forma de pago:*
 - 50% de anticipo para confirmar tu pedido.
 - El 50% restante lo cancelas cuando recibas tu producto. 🚚
@@ -41,7 +44,12 @@ Precio tal como aparece en nuestra página web.
   },
 ];
 
-export type DatosMensaje = { tienda: string; whatsapp: string; cliente: string; pedido: string; total: number; dia: string; min: number; max: number };
+export type DatosMensaje = { tienda: string; whatsapp: string; cliente: string; pedido: string; total: number; dia: string; min: number; max: number;
+  domicilio?: import("./domicilios").Domicilio };
+
+/** Texto del domicilio: "$8.000", "GRATIS 🎉" o "por confirmar" */
+const txtDomicilio = (d?: import("./domicilios").Domicilio) =>
+  !d ? "por confirmar" : d.gratis ? "¡GRATIS! 🎉" : d.valor === null ? "por confirmar (te lo decimos según tu dirección)" : d.valor === 0 ? "sin costo" : money(d.valor);
 
 const money = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CO");
 
@@ -51,11 +59,28 @@ export function llenarMensaje(t: string, d: DatosMensaje) {
     TIENDA: d.tienda.toUpperCase(), tienda: d.tienda, whatsapp: d.whatsapp, cliente: d.cliente.split(" ")[0] || "", pedido: d.pedido,
     total: money(d.total), anticipo: money(Math.ceil(d.total / 2)), resto: money(d.total - Math.ceil(d.total / 2)),
     dia: d.dia, min: String(d.min), max: String(d.max),
+    zona: d.domicilio?.zona || "tu ciudad", domicilio: txtDomicilio(d.domicilio),
+    total_domicilio: d.domicilio && d.domicilio.valor !== null ? money(d.total + (d.domicilio.valor || 0)) : `${money(d.total)} + domicilio`,
   };
   return t.replace(/\*\*(.+?)\*\*/g, "*$1*").replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
 }
 
-export const VARIABLES = "{cliente} {pedido} {total} {anticipo} {resto} {tienda} {TIENDA} {whatsapp} {dia} {min} {max}";
+export const VARIABLES = "{cliente} {pedido} {total} {anticipo} {resto} {tienda} {TIENDA} {whatsapp} {dia} {min} {max} {zona} {domicilio} {total_domicilio}";
+
+/**
+ * Si tu mensaje de "cómo manejamos los pedidos" no menciona el domicilio, se le agrega solo
+ * (antes del cierre 🖤), así no tienes que volver a escribirlo.
+ */
+export function conDomicilio(m: PlantillaMensaje) {
+  if (m.id !== "como" || m.texto.includes("{domicilio}")) return m.texto;
+  const bloque = "🚚 *Domicilio a {zona}:* {domicilio}\n💰 *Total con domicilio:* {total_domicilio}";
+  const i = m.texto.indexOf("\n\n🖤");
+  return i >= 0 ? `${m.texto.slice(0, i)}
+
+${bloque}${m.texto.slice(i)}` : `${m.texto}
+
+${bloque}`;
+}
 
 export function limpiarMensajes(v: unknown): PlantillaMensaje[] {
   if (!Array.isArray(v)) return MENSAJES_DEFAULT;

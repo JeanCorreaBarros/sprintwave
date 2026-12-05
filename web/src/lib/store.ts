@@ -8,6 +8,7 @@ import { GUIA_TALLA_DEFAULT } from "./guiaTalla";
 import { generoAuto } from "./genero";
 import { MASCOTA_DEFAULT } from "./mascota";
 import { TEMPORADA_DEFAULT } from "./temporada";
+import { DOMICILIOS_DEFAULT } from "./domicilios";
 import { SEO_DEFAULT } from "./seo";
 import { POLITICAS_DEFAULT } from "./politicas";
 import { aplicarPrecios, PRECIOS_DEFAULT } from "./pricing";
@@ -56,6 +57,7 @@ export const DEFAULTS: Ajustes = {
   guiaTalla: GUIA_TALLA_DEFAULT,
   mascota: MASCOTA_DEFAULT,
   temporada: TEMPORADA_DEFAULT,
+  domicilios: DOMICILIOS_DEFAULT,
   seo: SEO_DEFAULT,
   generos: {},
 };

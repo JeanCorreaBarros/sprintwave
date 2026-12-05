@@ -2,6 +2,7 @@ import { requireAdmin, sesion } from "@/lib/guard";
 import { DIAS, POLITICAS_DEFAULT } from "@/lib/politicas";
 import { limpiarMensajes, MENSAJES_DEFAULT } from "@/lib/mensajesPedido";
 import { getAjustes, saveAjustes } from "@/lib/store";
+import { DOMICILIOS_DEFAULT } from "@/lib/domicilios";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,8 @@ export async function GET() {
   const pol = { ...POLITICAS_DEFAULT, ...a.politicas };
   return Response.json({
     mensajes: a.mensajesPedido?.length ? a.mensajesPedido : MENSAJES_DEFAULT,
-    datos: { tienda: a.nombre, whatsapp: a.whatsappVisible || a.whatsapp, dia: DIAS[pol.diaPedidos], min: pol.diasMin, max: pol.diasMax },
+    datos: { tienda: a.nombre, whatsapp: a.whatsappVisible || a.whatsapp, dia: DIAS[pol.diaPedidos], min: pol.diasMin, max: pol.diasMax,
+      domicilios: a.domicilios || DOMICILIOS_DEFAULT, gratisDesde: a.envioGratisDesde || 0 },
   });
 }
 

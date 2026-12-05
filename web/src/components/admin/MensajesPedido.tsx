@@ -3,22 +3,25 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Copy, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { waUrl } from "@/lib/format";
-import { llenarMensaje, MENSAJES_DEFAULT, VARIABLES, type PlantillaMensaje } from "@/lib/mensajesPedido";
+import { conDomicilio, llenarMensaje, MENSAJES_DEFAULT, VARIABLES, type PlantillaMensaje } from "@/lib/mensajesPedido";
+import { calcularDomicilio, type ConfigDomicilios } from "@/lib/domicilios";
 import { Modal } from "../ui/Modal";
 import { useAdmin } from "./AdminData";
 import { Btn, inputCls } from "./ui";
 
-type Datos = { tienda: string; whatsapp: string; dia: string; min: number; max: number };
+type Datos = { tienda: string; whatsapp: string; dia: string; min: number; max: number; domicilios: ConfigDomicilios; gratisDesde: number };
 type Resp = { mensajes: PlantillaMensaje[]; datos: Datos };
 
 // Se piden una sola vez y se comparten entre todos los pedidos abiertos
 let cache: Promise<Resp> | null = null;
+/** Después de cambiar las zonas de domicilio, los mensajes se vuelven a pedir */
+export const recargarMensajes = () => { cache = null; };
 const cargar = (otra = false) => { if (!cache || otra) cache = fetch("/api/admin/mensajes-pedido").then((r) => r.json()); return cache; };
 
 const CLAVE = (id: string) => `msj-enviados-${id}`;
 
 /** En cada pedido: los mensajes en orden, listos para copiar o abrir en el WhatsApp del cliente */
-export function MensajesPedido({ p, master }: { p: { id: string; total: number; cliente: { nombre?: string; celular?: string } }; master: boolean }) {
+export function MensajesPedido({ p, master }: { p: { id: string; total: number; pares: number; cliente: { nombre?: string; celular?: string; ciudad?: string; direccion?: string } }; master: boolean }) {
   const { toast } = useAdmin();
   const [r, setR] = useState<Resp | null>(null);
   const [enviados, setEnviados] = useState<string[]>([]);
@@ -29,7 +32,8 @@ export function MensajesPedido({ p, master }: { p: { id: string; total: number; 
     try { setEnviados(JSON.parse(localStorage.getItem(CLAVE(p.id)) || "[]")); } catch {}
   }, [p.id]);
   if (!r) return null;
-  const texto = (m: PlantillaMensaje) => llenarMensaje(m.texto, { ...r.datos, cliente: p.cliente.nombre || "", pedido: p.id, total: p.total });
+  const dom = r?.datos.domicilios ? calcularDomicilio(r.datos.domicilios, p.cliente, p.pares, r.datos.gratisDesde) : undefined;
+  const texto = (m: PlantillaMensaje) => llenarMensaje(conDomicilio(m), { ...r.datos, cliente: p.cliente.nombre || "", pedido: p.id, total: p.total, domicilio: dom });
   const marcar = (id: string) => {
     const l = [...new Set([...enviados, id])]; setEnviados(l);
     try { localStorage.setItem(CLAVE(p.id), JSON.stringify(l)); } catch {}
@@ -43,7 +47,8 @@ export function MensajesPedido({ p, master }: { p: { id: string; total: number; 
   return (
     <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <b className="text-sm">📲 Mensajes para enviarle al cliente</b>
+        <div className="flex flex-wrap items-center gap-1"><b className="text-sm">📲 Mensajes para enviarle al cliente</b>
+        {dom && <span title="Se calcula con la ciudad o dirección del cliente. Cambia los valores en Ajustes → Domicilios." className={`ml-2 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${dom.gratis ? "bg-emerald-100 text-emerald-800" : dom.valor === null ? "bg-amber-100 text-amber-800" : "bg-white text-neutral-700 ring-1 ring-neutral-200"}`}>🚚 {dom.zona}: {dom.gratis ? "GRATIS" : dom.valor === null ? "por confirmar" : "$" + dom.valor.toLocaleString("es-CO")}</span>}</div>
         {master && <button onClick={() => setEditar(true)} className="flex items-center gap-1 text-xs font-semibold text-neutral-600 hover:text-neutral-900"><Pencil size={13} />Editar mensajes</button>}
       </div>
       <ol className="grid gap-2">

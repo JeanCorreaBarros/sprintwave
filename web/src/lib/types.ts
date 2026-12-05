@@ -69,6 +69,8 @@ export type GuiaTalla = {
 export type Ajustes = AjustesPublicos & ConfigPrecios & {
   /** mensajes para copiar y enviar al cliente en cada pedido (privado: solo el panel) */
   mensajesPedido?: import("./mensajesPedido").PlantillaMensaje[];
+  /** valor del domicilio por zona (privado: solo el panel) */
+  domicilios?: import("./domicilios").ConfigDomicilios;
   urlTienda: string;
   descuentoMayorista: number;
   minimoMayorista: number;
