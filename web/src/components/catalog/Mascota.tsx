@@ -112,7 +112,7 @@ ${productLink(producto.id)}`), "_blank", "noopener");
   return (
     <AnimatePresence>
       {listo && !oculto && (
-        <motion.div key={mini ? "mini" : "full"} className={`pointer-events-none fixed ${producto ? "z-[55]" : "z-[28]"} ${der ? "right-2 md:right-5" : "left-2 md:left-5"}`} style={{ bottom }}
+        <motion.div key={mini ? "mini" : "full"} className={`pointer-events-none fixed bottom-[var(--mb)] md:bottom-5 ${producto ? "z-[55]" : "z-[28]"} ${der ? "right-2 md:right-5" : "left-2 md:left-5"}`} style={{ "--mb": bottom } as React.CSSProperties}
           initial={{ opacity: 0, y: 60 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 60 }} transition={{ type: "spring", damping: 18, stiffness: 180 }}>
           {mini ? (
             // Minimizado: solo la carita asomada; al tocarla vuelve

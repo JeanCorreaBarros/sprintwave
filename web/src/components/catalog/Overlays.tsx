@@ -79,7 +79,7 @@ export function AddedDrawer({ item, onClose }: { item: { id: string; talla: stri
     <AnimatePresence>
       {item && p && (
         <motion.aside key={item.k} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onTouchStart={() => setHover(true)}
-          className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[80] mx-auto max-w-md overflow-hidden rounded-3xl bg-card shadow-[0_20px_60px_rgba(0,0,0,.3)] md:inset-x-auto md:right-6 md:top-20 md:bottom-auto md:w-[380px]"
+          className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-auto z-[80] mx-auto max-w-md overflow-hidden rounded-3xl bg-card shadow-[0_20px_60px_rgba(0,0,0,.3)] md:inset-x-auto md:right-6 md:top-20 md:bottom-auto md:w-[380px]"
           initial={{ y: 80, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 60, opacity: 0, scale: 0.95 }}
           transition={{ type: "spring", damping: 24, stiffness: 300 }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.5 }} onDragEnd={(_, i) => i.offset.y > 60 && onClose()}>
@@ -144,7 +144,7 @@ export function BagBar({ hidden }: { hidden: boolean }) {
         <motion.button onClick={() => go("bag")}
           initial={{ y: 100, opacity: 0 }} animate={{ y: 0, opacity: 1, scale: bump ? [1, 1.05, 1] : 1 }} exit={{ y: 100, opacity: 0 }}
           transition={{ type: "spring", damping: 22, stiffness: 300 }} key="bar"
-          className="fixed inset-x-3 bottom-[calc(70px+env(safe-area-inset-bottom))] z-[29] mx-auto flex max-w-[560px] items-center gap-2.5 rounded-2xl bg-ink py-2 pl-2 pr-3 text-white shadow-[0_10px_30px_rgba(0,0,0,.28)]">
+          className="fixed inset-x-3 bottom-[calc(70px+env(safe-area-inset-bottom))] md:bottom-6 z-[29] mx-auto flex max-w-[560px] items-center gap-2.5 rounded-2xl bg-ink py-2 pl-2 pr-3 text-white shadow-[0_10px_30px_rgba(0,0,0,.28)]">
           <span className="flex">
             <AnimatePresence initial={false}>
               {lines.slice(-3).map((l, i) => (
@@ -168,7 +168,7 @@ export function BagBar({ hidden }: { hidden: boolean }) {
 
 export function Toasts({ items }: { items: { k: number; msg: string }[] }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(140px+env(safe-area-inset-bottom))] z-[95] flex flex-col items-center gap-2">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(140px+env(safe-area-inset-bottom))] md:bottom-28 z-[95] flex flex-col items-center gap-2">
       <AnimatePresence>
         {items.map((t) => (
           <motion.div key={t.k} layout initial={{ y: 30, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -10, opacity: 0, scale: 0.95 }}

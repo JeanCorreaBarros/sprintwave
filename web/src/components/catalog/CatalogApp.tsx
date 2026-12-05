@@ -98,21 +98,33 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
   return (
     <CatalogCtx.Provider value={ctx}>
       <div style={style} className="min-h-dvh bg-bg text-ink">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-bg/90 px-3 py-2.5 backdrop-blur-md">
-          <motion.button whileTap={{ scale: 0.85 }} onClick={() => go("home")} aria-label="Inicio" className="grid size-10 place-items-center rounded-full hover:bg-soft"><Home size={21} /></motion.button>
-          <button onClick={() => go("home")} className="font-display text-[17px] font-extrabold tracking-[.32em] pl-[.32em]">
+        <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-[1180px] items-center justify-between px-3 py-2.5 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-6 md:px-4">
+          <motion.button whileTap={{ scale: 0.85 }} onClick={() => go("home")} aria-label="Inicio" className="grid size-10 place-items-center rounded-full hover:bg-soft md:hidden"><Home size={21} /></motion.button>
+          <button onClick={() => go("home")} className="font-display text-[17px] font-extrabold tracking-[.32em] pl-[.32em] md:justify-self-start md:pl-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {A.logo ? <img src={A.logo} alt={A.nombre} style={{ height: A.logoTam || 48 }} className="max-w-[58vw] object-contain" /> : A.nombre}
+            {A.logo ? <img src={A.logo} alt={A.nombre} style={{ height: A.logoTam || 48 }} className="max-w-[58vw] object-contain md:max-w-[260px]" /> : A.nombre}
           </button>
-          <div className="flex">
+          {/* Menú en la barra de arriba (solo PC / tablet) */}
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Menú principal">
+            {tabs.map(([v, label, I]) => (
+              <button key={v} onClick={() => go(v)}
+                className={`relative flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold uppercase tracking-wider transition-colors ${view === v ? "text-ink" : "text-muted hover:text-ink"}`}>
+                {view === v && <motion.span layoutId="tab-pc" className="absolute inset-0 rounded-full bg-soft" transition={{ type: "spring", damping: 30, stiffness: 380 }} />}
+                <I size={17} className="relative" /><span className="relative">{label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="flex md:justify-self-end">
             <motion.button whileTap={{ scale: 0.85 }} aria-label="Buscar" className="grid size-10 place-items-center rounded-full hover:bg-soft"
               onClick={() => { go("shop"); setTimeout(() => document.getElementById("buscar")?.focus(), 80); }}><Search size={21} /></motion.button>
             <BagButton />
           </div>
+          </div>
         </header>
         <SelectorCatalogos />
 
-        <main className="mx-auto max-w-[1180px] px-4 pb-[calc(110px+env(safe-area-inset-bottom))]">
+        <main className="mx-auto max-w-[1180px] px-4 pb-[calc(110px+env(safe-area-inset-bottom))] md:pb-24">
           <AnimatePresence mode="wait">
             <motion.div key={view} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
               {view === "home" && (tenis ? <HomeView /> : <HomeModa />)}
@@ -123,7 +135,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
           </AnimatePresence>
         </main>
 
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-line bg-card pt-1.5">
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-line bg-card pt-1.5 md:hidden">
           {tabs.map(([v, label, I]) => (
             <button key={v} onClick={() => go(v)} className={`relative flex flex-col items-center gap-0.5 px-4 pb-1.5 pt-1 text-[10.5px] uppercase tracking-wider ${view === v ? "font-bold text-ink" : "text-muted"}`}>
               {view === v && <motion.span layoutId="tab" className="absolute -top-1.5 h-[3px] w-8 rounded-full bg-ink" />}
