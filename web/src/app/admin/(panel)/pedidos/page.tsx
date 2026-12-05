@@ -20,7 +20,10 @@ type Pedido = {
 };
 type Mensaje = { de: "tienda" | "cliente"; texto: string; fecha: string };
 const sinLeer = (p: Pedido) => (p.mensajes || []).slice(p.leidoTienda || 0).filter((m) => m.de === "cliente").length;
-const CADA = 15; // segundos entre actualizaciones automáticas
+// Cada cuánto se actualiza sola la lista (0 = apagado). Se guarda en este navegador.
+const OPCIONES_AUTO: [number, string][] = [[0, "Apagada"], [10, "Cada 10 s"], [15, "Cada 15 s"], [30, "Cada 30 s"], [60, "Cada 1 min"], [120, "Cada 2 min"], [300, "Cada 5 min"]];
+const leerAuto = () => { try { const n = Number(localStorage.getItem("pedidos-auto")); return OPCIONES_AUTO.some(([v]) => v === n) && localStorage.getItem("pedidos-auto") !== null ? n : 15; } catch { return 15; } };
+const tiempo = (s: number) => (s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`);
 const ESTADOS: [Estado, string, string][] = [
   ["nuevo", "Nuevo", "bg-blue-100 text-blue-800"], ["confirmado", "Confirmado", "bg-violet-100 text-violet-800"],
   ["pagado", "Pagado", "bg-emerald-100 text-emerald-800"], ["enviado", "Enviado", "bg-amber-100 text-amber-800"],
@@ -42,6 +45,9 @@ export default function Pedidos() {
   const [factura, setFactura] = useState<Pedido | null>(null);
 
   const [hace, setHace] = useState(0);
+  const [cada, setCada] = useState(15);
+  useEffect(() => { setCada(leerAuto()); }, []);
+  const cambiarCada = (n: number) => { setCada(n); try { localStorage.setItem("pedidos-auto", String(n)); } catch {} };
   const ultima = useRef(0);
   const previo = useRef<Map<string, number> | null>(null);
   const cargando = useRef(false);
@@ -65,15 +71,20 @@ export default function Pedidos() {
     finally { cargando.current = false; }
   }, [toast]);
 
-  // Se actualiza sola cada 15 s (si la pestaña está visible) y al volver a la pestaña
+  // Carga inicial y reloj de "actualizado hace…"
   useEffect(() => {
     cargar();
-    const auto = setInterval(() => { if (document.visibilityState === "visible") cargar(true); }, CADA * 1000);
     const reloj = setInterval(() => ultima.current && setHace(Math.round((Date.now() - ultima.current) / 1000)), 1000);
+    return () => clearInterval(reloj);
+  }, [cargar]);
+  // Auto-actualización (si está encendida): cada X s con la pestaña visible, y al volver a la pestaña
+  useEffect(() => {
+    if (!cada) return;
+    const auto = setInterval(() => { if (document.visibilityState === "visible") cargar(true); }, cada * 1000);
     const vis = () => { if (document.visibilityState === "visible" && Date.now() - ultima.current > 5000) cargar(true); };
     document.addEventListener("visibilitychange", vis);
-    return () => { clearInterval(auto); clearInterval(reloj); document.removeEventListener("visibilitychange", vis); };
-  }, [cargar]);
+    return () => { clearInterval(auto); document.removeEventListener("visibilitychange", vis); };
+  }, [cargar, cada]);
 
   // Al abrir un pedido con mensajes sin leer, quedan como leídos
   useEffect(() => {
@@ -121,11 +132,18 @@ export default function Pedidos() {
   return (
     <Page title="Pedidos" sub={master ? "Todos los pedidos que tus clientes envían desde la tienda. Sube el comprobante que te llegó por WhatsApp y calcula tu ganancia al instante." : "Los pedidos de tus catálogos. Respóndele al cliente desde cada pedido."}
       actions={
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 text-xs text-neutral-500" title={`Se actualiza sola cada ${CADA} segundos`}>
-            <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>
-            {lista === null ? "Cargando…" : hace < 3 ? "Actualizado ahora" : `Actualizado hace ${hace} s`}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <span className="flex items-center gap-1.5 text-xs text-neutral-500">
+            {cada ? <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>
+              : <span className="inline-flex size-2 rounded-full bg-neutral-300" />}
+            {lista === null ? "Cargando…" : hace < 3 ? "Actualizado ahora" : `Actualizado hace ${tiempo(hace)}`}
           </span>
+          <label className="flex h-10 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-2.5 text-xs font-semibold text-neutral-700" title="Cada cuánto se actualiza sola la lista de pedidos">
+            Auto
+            <select value={cada} onChange={(e) => cambiarCada(Number(e.target.value))} className="cursor-pointer bg-transparent font-bold outline-none" aria-label="Actualización automática">
+              {OPCIONES_AUTO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+            </select>
+          </label>
           <Btn variant="ghost" onClick={() => cargar()}><RefreshCw size={16} />Actualizar</Btn>
         </div>}>
       <div className={`mb-5 grid gap-3 ${master ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
