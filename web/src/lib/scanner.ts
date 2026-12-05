@@ -1,7 +1,8 @@
 import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { IMG_DIR, saveAjustes, saveProductosPrivados } from "./store";
+import { getAjustes, getProductosPrivados, IMG_DIR, saveAjustes, saveProductosPrivados } from "./store";
+import { detectarCambios, registrarCambios } from "./cambiosPrecio";
 import type { EstadoEscaneo, ProductoPrivado, ResumenEscaneo } from "./types";
 
 const UA = "Mozilla/5.0 (compatible; CatalogoTenis/2.0)";
@@ -203,7 +204,12 @@ async function run(storeUrl: string): Promise<ResumenEscaneo> {
   for (const f of await fs.readdir(IMG_DIR)) if (!keep.has(f) && !keep.has(f.replace(/-z\.webp$/, ".webp"))) { await fs.unlink(path.join(IMG_DIR, f)); removed++; }
 
   const fecha = new Date().toISOString();
-  await saveProductosPrivados({ tienda: store, actualizado: fecha, productos: products.map(({ fuentes: _f, ...p }) => p) });
+  const nuevos = products.map(({ fuentes: _f, ...p }) => p);
+  // Cambios de precio respecto al escaneo anterior (para avisarte y que revises tus precios)
+  let cambios: ReturnType<typeof detectarCambios> = [];
+  try { cambios = detectarCambios((await getProductosPrivados()).productos, nuevos, await getAjustes()); } catch {}
+  await saveProductosPrivados({ tienda: store, actualizado: fecha, productos: nuevos });
+  if (cambios.length) { log(`🏷️ ${cambios.length} cambios de precio en la tienda (revísalos en Precios y promos)`); await registrarCambios(cambios).catch(() => {}); }
   const r = { total: products.length, conStock: products.filter((p) => p.disponible).length,
     enPromo: products.filter((p) => p.precioAntes).length, fotosBorradas: removed, fecha };
   log(`✅ Listo: ${r.total} productos, ${r.conStock} con stock, ${r.enPromo} en promoción.`);

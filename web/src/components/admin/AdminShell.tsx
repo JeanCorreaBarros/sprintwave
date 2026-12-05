@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { AdminDataProvider, useAdmin, type Yo } from "./AdminData";
 import { AvisosAdmin } from "./AvisosAdmin";
+import { useCambiosSinVer } from "./CambiosPrecio";
+import { Campanita } from "./Campanita";
 
 type Item = { href: string; label: string; I: typeof Gauge; grupo?: string };
 
@@ -56,6 +58,7 @@ function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { yo } = useAdmin();
   const items = yo ? menu(yo) : [];
+  const cambios = useCambiosSinVer(!!yo?.master, path);
   const permitido = !yo || yo.master || items.some((x) => activo(x.href, path));
   const destino = items[0]?.href;
   // Un encargado que entra a una página que no es suya va a la primera que sí tiene
@@ -76,6 +79,7 @@ function Shell({ children }: { children: ReactNode }) {
                 <Link href={x.href} className={`relative flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-colors ${on ? "text-white" : "text-neutral-400 hover:text-white"}`}>
                   {on && <motion.span layoutId="nav" className="absolute inset-0 rounded-xl bg-white/10" transition={{ type: "spring", damping: 28, stiffness: 380 }} />}
                   <x.I size={18} className="relative" /><span className="relative">{x.label}</span>
+                  {x.href === "/admin/precios" && cambios > 0 && <span title="Cambios de precio sin revisar" className="relative ml-auto rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{cambios}</span>}
                 </Link>
               </div>
             );
@@ -89,7 +93,8 @@ function Shell({ children }: { children: ReactNode }) {
           <button onClick={logout} className="flex items-center justify-center gap-2 rounded-xl py-2 text-sm text-neutral-400 hover:text-white"><LogOut size={15} />Cerrar sesión</button>
         </div>
       </aside>
-      <main className="mx-auto w-full max-w-[1200px] p-4 pb-16 md:p-8">
+      <main className="relative mx-auto w-full max-w-[1200px] p-4 pb-16 md:p-8">
+        {yo?.master && <div className="relative z-30 -mb-2 flex justify-end"><Campanita /></div>}
         {!yo || !permitido ? <div className="grid place-items-center py-24 text-neutral-400"><Loader2 className="animate-spin" /></div> : children}
       </main>
     </div>

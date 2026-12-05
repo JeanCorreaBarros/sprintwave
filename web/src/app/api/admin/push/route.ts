@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/guard";
-import { avisarAdmin, prefsDe, quitarAdmin, suscribirAdmin, type Prefs } from "@/lib/adminPush";
+import { enviarAdmin, prefsDe, quitarAdmin, suscribirAdmin, type Prefs } from "@/lib/adminPush";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +8,7 @@ const valida = (sub: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unk
   typeof sub.keys?.p256dh === "string" && typeof sub.keys?.auth === "string";
 const limpiarPrefs = (p: unknown): Partial<Prefs> => {
   const o = (p || {}) as Record<string, unknown>, r: Partial<Prefs> = {};
-  for (const k of ["pedidos", "mensajes", "visitantes"] as const) if (typeof o[k] === "boolean") r[k] = o[k] as boolean;
+  for (const k of ["pedidos", "mensajes", "visitantes", "precios"] as const) if (typeof o[k] === "boolean") r[k] = o[k] as boolean;
   return r;
 };
 
@@ -24,8 +24,8 @@ export async function POST(req: Request) {
   const deny = await requireAdmin(); if (deny) return deny;
   const { sub, prefs, prueba } = await req.json().catch(() => ({}));
   if (prueba) {
-    const n = await avisarAdmin("pedidos", "🔔 Notificaciones activas", "Así te llegarán los avisos de pedidos, mensajes y visitantes.", "/admin/pedidos");
-    return Response.json({ enviados: n });
+    const r = await enviarAdmin("pedidos", "🔔 Notificación de prueba", "Si ves esto, los avisos de pedidos, mensajes y precios te llegarán aquí.", "/admin", false);
+    return Response.json(r);
   }
   if (!valida(sub)) return Response.json({ error: "Suscripción no válida" }, { status: 400 });
   const ua = req.headers.get("user-agent") || "";

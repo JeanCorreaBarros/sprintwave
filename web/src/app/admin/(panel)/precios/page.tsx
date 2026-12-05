@@ -7,6 +7,7 @@ import { Btn, Card, inputCls, Page, Pill, Segmented, Switch } from "@/components
 import { money } from "@/lib/format";
 import { aplicarPrecios, describirRegla, reglaPara, type ConfigPrecios, type ReglaPrecio } from "@/lib/pricing";
 import { PoliticaEditor } from "@/components/admin/PoliticaEditor";
+import { CambiosPrecio } from "@/components/admin/CambiosPrecio";
 
 const nuevaRegla = (): ReglaPrecio => ({ id: Math.random().toString(36).slice(2, 9), activa: true, criterio: "precio", valor: 100000, tipo: "fijo", monto: 10000 });
 
@@ -48,6 +49,7 @@ export default function Precios() {
       actions={<Btn variant="green" onClick={doSave} disabled={saving}><Save size={16} />{saving ? "Guardando…" : "Guardar cambios"}</Btn>}>
       <div className="grid gap-5 xl:grid-cols-[1.1fr_1fr]">
         <div>
+          <CambiosPrecio />
           <Card title="🏷️ Descuentos que vienen de la tienda" right={<Pill tone="amber">{productos.filter((p) => p.precioAntes).length} en promo</Pill>}>
             <PoliticaEditor value={cfg.politicaPromo} onChange={(politicaPromo) => set({ politicaPromo })} />
             <p className="mt-3 text-[12.5px] text-neutral-500">Puedes cambiar esto para un producto específico en <b>Productos → Editar precio</b>.</p>

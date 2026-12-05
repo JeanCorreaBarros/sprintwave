@@ -84,9 +84,11 @@ function precioTalla(t: Pick<Talla, "precio" | "precioAntes">, p: Pick<Producto,
   // 2) Aumento / ajuste (el mismo ajuste se aplica al precio tachado para que el descuento sea coherente)
   const conPromo = pol.modo !== "quitar" && base < lleno;
   if (aj.precioFijo && aj.precioFijo > 0) {
-    const venta = round(aj.precioFijo, c.redondeo);
+    // Protección: si la tienda sube por encima de tu precio fijo, se vende al precio de la tienda (nunca a pérdida)
+    const supera = tienda > aj.precioFijo;
+    const venta = supera ? tienda : round(aj.precioFijo, c.redondeo);
     return { tienda, tiendaLleno: lleno, venta, antes: conPromo && lleno > venta ? round(lleno, c.redondeo) : null,
-      ajuste: venta - tienda, origen: "Precio fijo del producto" };
+      ajuste: venta - tienda, origen: supera ? "⚠️ La tienda subió por encima de tu precio fijo: se vende al precio de la tienda" : "Precio fijo del producto" };
   }
   let adj = (x: number) => x, origen = "Precio de la tienda";
   if (aj.monto !== undefined && aj.monto !== null && aj.tipo) {
