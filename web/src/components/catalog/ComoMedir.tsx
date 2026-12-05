@@ -5,8 +5,12 @@ import { cmTxt } from "@/lib/format";
 
 // Escena vista desde arriba: pared a la izquierda, hoja en el piso, pie con el talón contra la pared
 const PARED = 34, PUNTA = 262, Y = 100;
-const PIE = "M40 100 C40 78 62 70 104 72 C150 74 196 66 228 71 C250 75 258 90 256 102 C254 116 238 125 214 124 C182 123 152 118 112 126 C72 133 40 124 40 100 Z";
-const DEDOS: [number, number, number][] = [[252, 85, 8], [253, 101, 6], [248, 113, 5.2], [240, 121, 4.6], [230, 127, 4]];
+// Planta del pie dibujada de pie (dedos arriba, talón abajo) y girada para quedar acostada sobre la hoja:
+// el talón toca la pared y la punta del dedo gordo llega a PUNTA.
+const PIE = "M4 66 C2 44 18 34 38 34 C58 34 72 44 72 62 C72 92 66 118 64 142 C62 168 64 190 60 206 C56 222 46 228 36 228 C22 228 12 220 12 204 C12 186 22 170 22 150 C22 128 8 104 4 66 Z";
+// dedos: x, y, ancho, alto (del gordo al pequeño)
+const DEDOS: [number, number, number, number][] = [[14, 19, 12, 18], [33.5, 16, 6.6, 9.5], [46.5, 21, 5.8, 8.4], [57.5, 28, 5.2, 7.4], [67, 37, 4.6, 6.4]];
+const GIRO = `matrix(0 1.24 -1 0 ${PUNTA + 2} ${Y - 38 * 1.24})`;
 
 /**
  * Animación que se repite: 1) hoja contra la pared 2) talón contra la pared 3) marca en la punta 4) medir.
@@ -28,6 +32,9 @@ export function ComoMedir({ pasos, cm, talla, mini = false, className = "" }:
     <div className={className}>
       <div className={`relative overflow-hidden ${mini ? "" : "rounded-2xl border border-line bg-soft/60"}`}>
         <svg viewBox="0 0 300 200" className="block w-full" role="img" aria-label={pasos[paso]}>
+          <defs>
+            <linearGradient id="pie-piel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f5bb96" /><stop offset="1" stopColor="#eca27c" /></linearGradient>
+          </defs>
           {/* piso + pared */}
           <rect x="0" y="0" width="300" height="200" fill={mini ? "transparent" : "#efe9df"} />
           <rect x="0" y="0" width={PARED} height="200" fill="#d8cfc0" />
@@ -47,9 +54,24 @@ export function ComoMedir({ pasos, cm, talla, mini = false, className = "" }:
           {/* 2. el pie: entra y se apoya con el talón en la pared */}
           <motion.g initial={false} animate={{ x: pieVisible ? 0 : paso === 3 ? 0 : -260, y: paso === 3 ? -150 : 0, opacity: pieVisible ? 1 : 0 }}
             transition={{ type: "spring", damping: 20, stiffness: 120 }}>
-            <path d={PIE} fill="#f2c9a8" stroke="#c98d68" strokeWidth="2" />
-            {DEDOS.map(([x, y, r], i) => <ellipse key={i} cx={x} cy={y} rx={r} ry={r * 0.85} fill="#f2c9a8" stroke="#c98d68" strokeWidth="1.6" />)}
-            <ellipse cx="66" cy="99" rx="18" ry="16" fill="#e8b892" opacity=".55" />
+            <g transform={GIRO}>
+              {/* sombrita sobre la hoja */}
+              <g transform="translate(3 -3)" fill="#000" opacity=".07">
+                <path d={PIE} />
+                {DEDOS.map(([x, y, w, h], i) => <ellipse key={i} cx={x} cy={y} rx={w} ry={h} />)}
+              </g>
+              {DEDOS.map(([x, y, w, h], i) => (
+                <g key={i}>
+                  <ellipse cx={x} cy={y} rx={w} ry={h} fill="url(#pie-piel)" stroke="#e29a72" strokeWidth=".8" />
+                  <path d={`M${x - w * 0.55} ${y + h * 0.35} Q${x} ${y + h * 0.6} ${x + w * 0.55} ${y + h * 0.35}`} fill="none" stroke="#dd916a" strokeWidth=".9" strokeLinecap="round" opacity=".55" />
+                </g>
+              ))}
+              <path d={PIE} fill="url(#pie-piel)" stroke="#e29a72" strokeWidth=".8" />
+              {/* pliegue bajo los dedos, arco y talón */}
+              <path d="M8 50 C24 40 50 40 69 52" fill="none" stroke="#dc8e66" strokeWidth="1.1" strokeLinecap="round" opacity=".5" />
+              <path d="M24 112 C30 132 32 152 28 176" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".18" />
+              <ellipse cx="38" cy="204" rx="17" ry="14" fill="#e0916a" opacity=".22" />
+            </g>
           </motion.g>
 
           {/* lápiz */}
