@@ -12,6 +12,7 @@ import { useCatalog } from "./context";
 import { PromoModal, ShareModal } from "./ShareModals";
 import { ZoomViewer } from "./ZoomViewer";
 import { BotonMeGusta } from "./MeGusta";
+import { Relacionados } from "./Relacionados";
 
 export function ProductSheet({ p, onClose }: { p: Producto | null; onClose: () => void }) {
   return (
@@ -186,9 +187,9 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
             {p.descripcion && <p className="whitespace-pre-line text-sm leading-relaxed text-[#444]">{p.descripcion}</p>}
           </motion.div>
         </div>
+        <Relacionados p={p} />
       </div>
       <ShareModal open={share} onClose={() => setShare(false)} p={p} onImage={master ? () => { setShare(false); setPromo(true); } : undefined} />
-      
       {master && <PromoModal open={promo} onClose={() => setPromo(false)} p={p} />}
       <AnimatePresence>
         {zoom && <ZoomViewer fotos={p.imagenes} inicio={slide} alt={p.nombre} onClose={(i) => {
