@@ -12,6 +12,7 @@ import { FlyLayer, type FlyHandle } from "./FlyLayer";
 import { AddedDrawer, BagBar, QuickAdd, Toasts } from "./Overlays";
 import { ProductSheet } from "./ProductSheet";
 import { useLatido } from "./useLatido";
+import { CintaTemporada, coloresTemporada, DecoHeader, EfectosTemporada, useTemporada } from "./Festividad";
 import { AvisoMensajes } from "./AvisoMensajes";
 import { HomeView, ShopView, SizesView, type ShopFilters } from "./views";
 import { Mascota } from "./Mascota";
@@ -91,13 +92,16 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
   const productLink = useCallback((id: string) => `${typeof location === "undefined" ? "" : location.origin}${base}/p/${encodeURIComponent(id)}`, [base]);
 
   const ctx: Ctx = { productos, byId, A, CM, view, go, openProduct, openQuick: setQuick, flyToCart, toast, productLink, catalogo, catalogos, base, uni, ciudad, preciosTienda: preciosTienda || null, master };
-  const style = { "--ink": A.colorPrincipal || "#111", "--bg": A.colorFondo || "#f3f0ea" } as CSSProperties;
+  const temporada = useTemporada(A.temporada);
+  const colT = coloresTemporada(temporada);
+  const style = { "--ink": colT?.principal || A.colorPrincipal || "#111", "--bg": colT?.fondo || A.colorFondo || "#f3f0ea" } as CSSProperties;
   const tabs = ([["home", "Inicio", Home], ["shop", "Tienda", Grid2x2], ["sizes", "Tallas", Ruler], ["bag", "Pedido", ShoppingBag]] as [View, string, typeof Home][])
     .filter(([v]) => tenis || v !== "sizes"); // la guía de tallas en cm es solo para tenis
 
   return (
     <CatalogCtx.Provider value={ctx}>
       <div style={style} className="min-h-dvh bg-bg text-ink">
+        <CintaTemporada v={temporada} />
         <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur-md">
           <div className="mx-auto flex max-w-[1180px] items-center justify-between px-3 py-2.5 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-6 md:px-4">
           <motion.button whileTap={{ scale: 0.85 }} onClick={() => go("home")} aria-label="Inicio" className="grid size-10 place-items-center rounded-full hover:bg-soft md:hidden"><Home size={21} /></motion.button>
@@ -121,6 +125,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
             <BagButton />
           </div>
           </div>
+          <DecoHeader v={temporada} />
         </header>
         <SelectorCatalogos />
 
@@ -144,6 +149,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
           ))}
         </nav>
 
+        <EfectosTemporada v={temporada} />
         <BagBar hidden={view === "bag" || !!added} />
         <Mascota key={pid || "tienda"} oculto={(view === "bag" && !pid) || !!quick || !!added} producto={pid ? byId[pid] : undefined} />
         <ProductSheet p={pid ? byId[pid] : null} onClose={closeProduct} />

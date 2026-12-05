@@ -52,6 +52,8 @@ export type AjustesPublicos = {
   guiaTalla: GuiaTalla;
   mascota: import("./mascota").Mascota;
   seo: import("./seo").Seo;
+  /** festividad (Navidad, Halloween…) y sus animaciones */
+  temporada?: import("./temporada").Temporada;
 };
 
 /** Ayuda para elegir la talla: animación, banner en el inicio y alerta antes de enviar el pedido */

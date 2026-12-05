@@ -13,7 +13,8 @@ export function useLatido(view: string, producto: string | null) {
   const sid = useRef("");
 
   const enviar = (extra: Record<string, unknown> = {}) => {
-    if (!sid.current) return;
+    // la vista previa del panel (iframe) no cuenta como visitante
+    if (!sid.current || window.parent !== window) return;
     const body = JSON.stringify({ sid: sid.current, pagina: NOMBRES[est.current.view] || est.current.view, producto: est.current.producto, carrito: est.current.pares, actividad: leerActividad(), ...extra });
     if (extra.salir && navigator.sendBeacon) navigator.sendBeacon("/api/v", new Blob([body], { type: "application/json" }));
     else fetch("/api/v", { method: "POST", body, keepalive: true }).catch(() => {});

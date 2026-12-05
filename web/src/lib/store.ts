@@ -6,6 +6,7 @@ import { PORTADA_DEFAULT } from "./portada";
 import { GUIA_TALLA_DEFAULT } from "./guiaTalla";
 import { generoAuto } from "./genero";
 import { MASCOTA_DEFAULT } from "./mascota";
+import { TEMPORADA_DEFAULT } from "./temporada";
 import { SEO_DEFAULT } from "./seo";
 import { POLITICAS_DEFAULT } from "./politicas";
 import { aplicarPrecios, PRECIOS_DEFAULT } from "./pricing";
@@ -53,12 +54,13 @@ export const DEFAULTS: Ajustes = {
     ["39", 26], ["40", 26.5], ["41", 27.5], ["42", 28.5], ["43", 29.5]],
   guiaTalla: GUIA_TALLA_DEFAULT,
   mascota: MASCOTA_DEFAULT,
+  temporada: TEMPORADA_DEFAULT,
   seo: SEO_DEFAULT,
   generos: {},
 };
 
 const PUBLIC_KEYS: (keyof AjustesPublicos)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible",
-  "instagram", "redes", "logo", "logoTam", "politicas", "mostrarStock", "envioGratisDesde", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla", "mascota", "seo"];
+  "instagram", "redes", "logo", "logoTam", "politicas", "mostrarStock", "envioGratisDesde", "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "portada", "guiaTalla", "mascota", "seo", "temporada"];
 
 async function readJSON<T>(f: string, d: T): Promise<T> {
   try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return d; }

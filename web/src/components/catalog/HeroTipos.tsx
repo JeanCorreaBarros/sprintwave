@@ -12,11 +12,11 @@ export const enPromo = (productos: Producto[]) =>
 
 const capa = (fondo: string) => `radial-gradient(120% 90% at 85% 15%, ${fondo}00 0%, rgba(0,0,0,.35) 100%), ${fondo}`;
 
-function Titulo({ t, claro, grande }: { t: string; claro: boolean; grande?: boolean }) {
+function Titulo({ t, claro, grande, chico }: { t: string; claro: boolean; grande?: boolean; chico?: boolean }) {
   const lines = t.split("\n").filter(Boolean);
   if (!lines.length) return null;
   return (
-    <h2 className={`font-display font-black leading-[0.92] ${grande ? "text-[40px] @md:text-[46px] @3xl:text-8xl" : "text-[36px] @md:text-[38px] @3xl:text-7xl"} break-words ${claro ? "text-neutral-900" : "text-white"}`}>
+    <h2 className={`font-display font-black leading-[0.92] ${grande ? "text-[40px] @md:text-[46px] @3xl:text-8xl" : chico ? "line-clamp-2 text-[26px] @md:text-[32px] @3xl:line-clamp-3 @3xl:text-6xl" : "text-[36px] @md:text-[38px] @3xl:text-7xl"} break-words ${claro ? "text-neutral-900" : "text-white"}`}>
       {lines.map((l, i) => (
         <motion.span key={i} className="block" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.15 + i * 0.1, duration: 0.6, ease: [0.2, 0.7, 0.3, 1] }}>{l}</motion.span>
@@ -98,14 +98,17 @@ export function SlideProducto({ s, d }: { s: Slide; d: DatosHero }) {
   return (
     <div className="relative size-full overflow-hidden" style={{ background: capa(fondo) }}>
       <Burbujas claro={claro} />
-      <div className="relative grid h-full grid-rows-[1fr_auto] @3xl:grid-cols-2 @3xl:grid-rows-1">
-        <div className="relative grid min-h-0 place-items-center p-5 @3xl:order-2 @3xl:p-8">
-          <motion.div className={`absolute size-[70%] rounded-full blur-2xl ${claro ? "bg-black/10" : "bg-white/20"}`} animate={{ scale: [1, 1.08, 1] }} transition={{ repeat: Infinity, duration: 4 }} />
+      <div className="relative grid h-full grid-rows-[minmax(0,1fr)_auto] @3xl:grid-cols-2 @3xl:grid-rows-1">
+        <div className="relative min-h-0 @3xl:order-2">
+          <motion.div className={`absolute left-[15%] top-[15%] size-[70%] rounded-full blur-2xl ${claro ? "bg-black/10" : "bg-white/20"}`} animate={{ scale: [1, 1.08, 1] }} transition={{ repeat: Infinity, duration: 4 }} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
+          {/* la foto vive en su caja: nunca se monta sobre el nombre ni el precio */}
+          <div className="absolute inset-x-6 bottom-7 top-6 flex items-center justify-center @3xl:inset-10">
           <motion.img src={p.imagenes[0]} alt={p.nombre} draggable={false} onClick={() => d.onProducto(p.id)}
             initial={{ scale: 0.7, rotate: -8, opacity: 0 }} animate={{ scale: 1, rotate: -4, opacity: 1, y: [0, -8, 0] }}
             transition={{ duration: 0.7, y: { repeat: Infinity, duration: 3.5, delay: 0.8 } }}
             className="relative max-h-full w-auto max-w-[85%] cursor-pointer rounded-3xl object-cover shadow-2xl" />
+          </div>
           {off > 0 && (
             <motion.span initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 12 }} transition={{ type: "spring", delay: 0.6 }}
               className="absolute right-[8%] top-[8%] grid size-20 place-items-center rounded-full bg-red-600 text-center font-display text-[20px] font-black leading-none text-white shadow-xl @3xl:size-24 @3xl:text-2xl">-{off}%</motion.span>
@@ -113,7 +116,7 @@ export function SlideProducto({ s, d }: { s: Slide; d: DatosHero }) {
         </div>
         <div className={`flex flex-col justify-center p-6 pt-0 @3xl:p-12 ${claro ? "text-neutral-900" : "text-white"}`}>
           <motion.span initial={{ opacity: 0 }} animate={{ opacity: 0.7 }} className="text-[12px] font-bold uppercase tracking-[.2em]">{s.texto || `${p.marca} · Producto estrella`}</motion.span>
-          <Titulo t={s.titulo || p.nombre} claro={claro} />
+          <Titulo t={s.titulo || p.nombre} claro={claro} chico={!s.titulo} />
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="mt-2 flex items-baseline gap-2">
             <b className="font-display text-[30px] font-black @3xl:text-[38px]">{money(p.precio)}</b>
             {p.precioAntes && <s className="text-[16px] opacity-60">{money(p.precioAntes)}</s>}
