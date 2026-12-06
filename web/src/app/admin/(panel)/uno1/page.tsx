@@ -6,7 +6,8 @@ import { useAdmin } from "@/components/admin/AdminData";
 import { Btn, Card, inputCls, Page, Pill, Switch } from "@/components/admin/ui";
 import { comprimir } from "@/lib/fotos";
 import { norm } from "@/lib/format";
-import { recortarFoto, type Caja } from "@/lib/recorteCaptura";
+import { recortarFoto } from "@/lib/recorteCaptura";
+import { leerCaptura } from "@/lib/leerCaptura";
 
 type ProductoUno1 = {
   id: string; nombre: string; marca: string; tallas: string[]; costo: number; domiProveedor: boolean;
@@ -40,8 +41,7 @@ async function respuesta<T = Record<string, unknown>>(r: Response): Promise<T> {
         404: "Tu servidor todavía no tiene esta función: actualízalo con la última versión.",
         413: "La captura es muy pesada para tu servidor (el proxy no la deja pasar). Sube el límite de tamaño (nginx: client_max_body_size 20m) o usa una captura más pequeña.",
         502: "Tu servidor (el proxy) cambió la respuesta por su propia página de error. Actualiza el servidor con la última versión e intenta de nuevo.",
-        504: "El servidor tardó demasiado (la IA se demoró). Intenta de nuevo; si sigue, sube el tiempo de espera del proxy (nginx: proxy_read_timeout 120s).",
-        524: "Cloudflare cortó la espera porque la IA tardó demasiado. Intenta de nuevo.",
+        504: "El servidor tardó demasiado. Intenta de nuevo.",
       };
       throw new Error(porEstado[r.status] || `El servidor respondió con un error (${r.status}). Intenta de nuevo.`);
     }
@@ -49,13 +49,6 @@ async function respuesta<T = Record<string, unknown>>(r: Response): Promise<T> {
   }
 }
 
-/** Captura liviana para enviarla a leer (menos de ~1 MB, que es lo que dejan pasar muchos proxies) */
-async function capturaLiviana(f: File) {
-  let c = await comprimir(f, 1400, 0.82);
-  if (c.size > 900_000) c = await comprimir(f, 1100, 0.72);
-  if (c.size > 900_000) c = await comprimir(f, 900, 0.65);
-  return c;
-}
 const numero = (s: string) => Math.min(Number(s.replace(/\D/g, "")) || 0, 1e8);
 const clave = (marca: string, nombre: string) => norm(`${marca} ${nombre}`).replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -95,14 +88,12 @@ export default function Uno1Page() {
 
   const cambiar = (key: string, patch: Partial<Borrador>) => setBorradores((l) => l.map((b) => (b.key === key ? { ...b, ...patch } : b)));
 
-  /** Lee una captura: la IA saca los datos y aquí se recorta la foto */
+  /** Lee una captura sin IA: se recorta la foto y el texto de abajo se lee en el navegador */
   const leer = async (b: Borrador) => {
     try {
-      const fd = new FormData();
-      fd.append("captura", await capturaLiviana(b.archivo), "captura.webp");
-      const r = await fetch("/api/admin/uno1/leer", { method: "POST", body: fd });
-      const d = await respuesta<{ nombre: string; marca: string; tallas: string[]; costo: number; domiProveedor: boolean; foto: Caja | null }>(r);
-      const { blob } = await recortarFoto(b.archivo, d.foto as Caja | null);
+      const { blob, caja } = await recortarFoto(b.archivo, null);
+      const d = await leerCaptura(b.archivo, caja).catch(() => { throw new Error("No se pudo leer el texto de la captura. Revisa tu conexión (la primera vez se descarga el lector) e intenta de nuevo."); });
+      if (!d.nombre && !d.costo && !d.tallas.length) throw new Error("No encontré texto en la captura. Usa una captura donde se vea el mensaje del proveedor.");
       const k = clave(d.marca, d.nombre);
       const igual = listaRef.current.find((p) => clave(p.marca, p.nombre) === k);
       setBorradores((l) => {
