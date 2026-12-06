@@ -27,7 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f3f0ea" };
+// "only light": la tienda siempre se ve con sus colores, aunque el celular o el navegador estén en modo oscuro
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f3f0ea", colorScheme: "only light" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

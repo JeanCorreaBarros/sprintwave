@@ -19,7 +19,8 @@
   --font-sans: var(--font-inter);
 }
 
-html { -webkit-tap-highlight-color: transparent; }
+/* siempre en modo claro: evita que el modo oscuro automático del navegador invierta los colores y el logo */
+html { -webkit-tap-highlight-color: transparent; color-scheme: only light; }
 body { background: var(--bg); color: var(--ink); }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
