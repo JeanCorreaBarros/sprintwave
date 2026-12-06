@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/Modal";
 import { FacturaModal } from "@/components/admin/FacturaModal";
 import { money, waUrl } from "@/lib/format";
 import { celularVisible } from "@/lib/cliente";
+import { CiudadPicker } from "@/components/catalog/CiudadPicker";
 import { MensajesPedido } from "@/components/admin/MensajesPedido";
 
 type Estado = "nuevo" | "confirmado" | "pagado" | "enviado" | "entregado" | "cancelado";
@@ -316,8 +317,8 @@ function ClienteEditable({ p, guardar }: { p: Pedido; guardar: (c: Pedido["clien
   const [f, setF] = useState(p.cliente);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (!edit) setF(p.cliente); }, [p.cliente, edit]);
-  const cel = (f.celular || "").replace(/D/g, "").replace(/^57(?=3d{9}$)/, "");
-  const celMal = !!f.celular && !/^3d{9}$/.test(cel);
+  const cel = (f.celular || "").replace(/\D/g, "").replace(/^57(?=3\d{9}$)/, "");
+  const celMal = !!f.celular && !/^3\d{9}$/.test(cel);
   const ok = async () => {
     if (celMal) return;
     setBusy(true);
@@ -330,8 +331,12 @@ function ClienteEditable({ p, guardar }: { p: Pedido; guardar: (c: Pedido["clien
         {CAMPOS_CLI.map(([k, label, ph]) => (
           <label key={k} className={`grid gap-1 text-[12px] font-semibold text-neutral-600 ${k === "direccion" || k === "nota" ? "sm:col-span-2" : ""}`}>
             {label}
+            {k === "ciudad" ? (
+              <CiudadPicker value={f.ciudad || ""} onChange={(v) => setF({ ...f, ciudad: v })} inputClassName={`${inputCls} py-2`} placeholder="Busca la ciudad" />
+            ) : (
             <input value={f[k] || ""} placeholder={ph} inputMode={k === "celular" ? "tel" : undefined} onChange={(e) => setF({ ...f, [k]: e.target.value })}
               onKeyDown={(e) => e.key === "Enter" && ok()} className={`${inputCls} py-2 ${k === "celular" && celMal ? "border-red-400" : ""}`} />
+            )}
             {k === "celular" && celMal && <small className="font-medium text-red-600">Debe ser un celular de 10 dígitos que empiece por 3</small>}
           </label>
         ))}

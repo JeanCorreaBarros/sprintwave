@@ -4,7 +4,7 @@ import { EnvioGratis } from "./EnvioGratis";
 import { tomarCompraDirecta } from "./compraDirecta";
 import { ponerActividad } from "./actividad";
 import { AvisoPoliticas } from "./LinkPoliticas";
-import { AlertCircle, Check, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { AlertCircle, Check, Loader2, LocateFixed, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAMPOS, REQUERIDOS, celularVisible, validarCliente, type CampoCliente } from "@/lib/cliente";
 import { useCart } from "@/lib/cart";
@@ -18,6 +18,8 @@ import { useCatalog } from "./context";
 import { activarNotificaciones, guardarMiPedido, pushPermiso } from "@/lib/misPedidos";
 import { ProductCard } from "./ProductCard";
 import { AlertaTalla } from "./AlertaTalla";
+import { CiudadPicker } from "./CiudadPicker";
+import { ubicarme } from "@/lib/ubicacion";
 
 /** Número que "corre" hasta el valor nuevo */
 export function Ticker({ value, className }: { value: number; className?: string }) {
@@ -75,6 +77,19 @@ export function BagView() {
     return () => clearTimeout(t);
   }, []);
   const [alertaTalla, setAlertaTalla] = useState(false);
+  // dirección por GPS (se puede corregir después a mano)
+  const [ubicandoDir, setUbicandoDir] = useState(false);
+  const [avisoDir, setAvisoDir] = useState("");
+  const dirPorGps = async () => {
+    setUbicandoDir(true); setAvisoDir("");
+    try {
+      const u = await ubicarme();
+      const c = useCart.getState().cliente;
+      setCliente({ ...(u.direccion ? { direccion: u.direccion } : {}), ...(u.ciudad && !c.ciudad ? { ciudad: u.ciudad } : {}) });
+      setAvisoDir(u.direccion ? "📍 Revisa la dirección y agrega lo que falte (apto, casa, referencia)." : "No encontramos la calle exacta: escríbela a mano.");
+    } catch (e) { setAvisoDir((e as Error).message); }
+    finally { setUbicandoDir(false); }
+  };
   // "En vivo" del panel: en qué paso del pedido va el cliente
   const [escribiendo, setEscribiendo] = useState(false);
   const enviado = useRef(false);
@@ -228,6 +243,13 @@ Comprobante: ${url}
                   return (
                     <label key={k} className="grid gap-1">
                       <span className="text-[12.5px] font-semibold">{label} {opcional ? <span className="font-normal text-muted">(opcional)</span> : <span className="text-sale">*</span>}</span>
+                      {k === "ciudad" ? (
+                        <CiudadPicker gps value={cliente.ciudad ?? ""} invalido={!!err} placeholder="Busca tu ciudad o toca Detectar"
+                          onChange={(v) => setCliente({ ciudad: v })}
+                          onUbicacion={(u) => { if (u.direccion && !useCart.getState().cliente.direccion) setCliente({ direccion: u.direccion }); }}
+                          onBlur={() => setTocados((t) => ({ ...t, ciudad: true }))}
+                          inputClassName={`h-11 w-full rounded-xl border bg-card pl-3 outline-none transition ${err ? "border-sale bg-red-50/60 focus:border-sale" : ok ? "border-wa/60 focus:border-ink" : "border-line focus:border-ink"}`} />
+                      ) : (
                       <span className="relative">
                         <input name={k} value={cliente[k] ?? ""} placeholder={ph} autoComplete={ac} type={tipo || "text"} inputMode={tipo === "tel" ? "tel" : undefined}
                           maxLength={k === "nota" ? 200 : k === "direccion" ? 160 : 80} aria-invalid={!!err}
@@ -242,6 +264,16 @@ Comprobante: ${url}
                           )}
                         </AnimatePresence>
                       </span>
+                      )}
+                      {k === "direccion" && (
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <button type="button" onClick={dirPorGps} disabled={ubicandoDir}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-2.5 py-1.5 text-[12.5px] font-semibold disabled:opacity-60">
+                            {ubicandoDir ? <Loader2 size={14} className="animate-spin" /> : <LocateFixed size={14} />}{ubicandoDir ? "Ubicando…" : "Usar mi ubicación (GPS)"}
+                          </button>
+                          {avisoDir && <small className="text-[12px] text-muted">{avisoDir}</small>}
+                        </span>
+                      )}
                       <AnimatePresence>
                         {err && <motion.small initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden text-[12px] font-medium text-sale">{errores[k]}</motion.small>}
                       </AnimatePresence>
