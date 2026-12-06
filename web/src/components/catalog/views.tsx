@@ -52,6 +52,14 @@ export function HomeView() {
     else if (sl.accion === "producto" && sl.valor) openProduct(sl.valor);
     else go("shop");
   };
+  // Lo más nuevo: primero lo agregado en los últimos 30 días (lo más reciente adelante), y el resto cambia en cada visita
+  const semilla = useSemillaVisita();
+  const nuevos = useMemo(() => {
+    const desde = new Date(Date.now() - 30 * 864e5).toISOString();
+    const recientes = avail.filter((p) => p.nuevo && p.nuevo >= desde).sort((a, b) => b.nuevo!.localeCompare(a.nuevo!)).slice(0, 8);
+    const ya = new Set(recientes.map((p) => p.id));
+    return [...recientes, ...mezclar(avail.filter((p) => !ya.has(p.id)), semilla)].slice(0, 12);
+  }, [avail, semilla]);
   const promo = useMemo(() => avail.filter((p) => p.precioAntes).sort((a, b) => pct(b) - pct(a)).slice(0, 12), [avail]);
   const brands = countBrands(avail);
   return (
@@ -63,7 +71,7 @@ export function HomeView() {
 
       {A.guiaTalla?.banner && <BannerTalla />}
       <Head title="Lo más nuevo" action="Ver todo →" onAction={() => go("shop")} />
-      <Rail items={avail.slice(0, 12)} />
+      <Rail items={nuevos} />
       {promo.length > 0 && <>
         <Head title="🔥 En promoción" action="Ver todo →" onAction={() => go("shop", { promo: true })} />
         <Rail items={promo} />
@@ -155,6 +163,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
       return true;
     });
     if (f.sort === "mix") l = mezclar(l, semilla);
+    if (f.sort === "new") l = [...l].sort((a, b) => (b.nuevo || "").localeCompare(a.nuevo || ""));
     if (f.sort === "low") l = [...l].sort((a, b) => a.precio - b.precio);
     if (f.sort === "high") l = [...l].sort((a, b) => b.precio - a.precio);
     if (f.sort === "off") l = [...l].sort((a, b) => pct(b) - pct(a));

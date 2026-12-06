@@ -61,7 +61,7 @@ export async function uno1Publicos(a: Pick<Ajustes, "uno1Activo">): Promise<Prod
         id: PREFIJO_PUBLICO + p.id, nombre: p.nombre, marca: p.marca, modelo: "", descripcion: "",
         precio: p.precio, precioAntes: p.precioAntes,
         tallas: p.tallas.map((t) => ({ talla: t, stock: ILIMITADO, precio: p.precio, precioAntes: p.precioAntes })),
-        disponible: p.tallas.length > 0, imagenes: p.imagenes, uno1: true as const,
+        disponible: p.tallas.length > 0, imagenes: p.imagenes, uno1: true as const, nuevo: p.creado,
         ...(p.domicilioGratis ? { domicilioGratis: true } : {}),
       };
       return { ...base, genero: generoAuto(base) };

@@ -22,6 +22,8 @@ export type Producto = {
   uno1?: boolean;
   /** el cliente no paga domicilio en este producto */
   domicilioGratis?: boolean;
+  /** cuándo se agregó (fecha ISO): sale primero en "Lo más nuevo" */
+  nuevo?: string;
 };
 export type Genero = "mujer" | "hombre" | "unisex";
 
