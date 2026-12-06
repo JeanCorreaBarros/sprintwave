@@ -23,6 +23,15 @@ const limpio = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u001
 
 /** Lee una captura del proveedor: nombre, marca, tallas, precio mayorista, si trae domicilio y dónde está la foto */
 export async function POST(req: Request) {
+  // pase lo que pase, siempre responde JSON con un mensaje claro (nunca una página de error)
+  try { return await leer(req); } catch (e) {
+    const m = (e as Error)?.name === "TimeoutError" ? "OpenAI tardó demasiado en responder. Intenta de nuevo." : `No se pudo leer la captura: ${(e as Error)?.message || e}`;
+    console.error("[1.1 leer]", e);
+    return Response.json({ error: m }, { status: 500 });
+  }
+}
+
+async function leer(req: Request) {
   const deny = await requireAdmin(); if (deny) return deny;
   const key = await openaiKey();
   if (!key) return Response.json({ error: "Para leer capturas configura tu llave de OpenAI en Ajustes." }, { status: 400 });
@@ -32,6 +41,7 @@ export async function POST(req: Request) {
   const b64 = Buffer.from(await f.arrayBuffer()).toString("base64");
   const a = await getAjustes();
   const r = await fetch("https://api.openai.com/v1/chat/completions", {
+    signal: AbortSignal.timeout(90_000),
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({

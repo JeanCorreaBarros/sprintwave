@@ -22,6 +22,40 @@ type Borrador = {
 };
 
 const money = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CO");
+
+/**
+ * Lee la respuesta del servidor. Si no llega JSON (una página de error de tu servidor o del proxy),
+ * explica qué pasó en vez de mostrar "Unexpected token <".
+ */
+async function respuesta<T = Record<string, unknown>>(r: Response): Promise<T> {
+  const texto = await r.text();
+  try {
+    const j = JSON.parse(texto);
+    if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+    return j;
+  } catch (e) {
+    if (e instanceof SyntaxError) {
+      const porEstado: Record<number, string> = {
+        401: "Tu sesión se cerró: vuelve a entrar al panel.",
+        404: "Tu servidor todavía no tiene esta función: actualízalo con la última versión.",
+        413: "La captura es muy pesada para tu servidor (el proxy no la deja pasar). Sube el límite de tamaño (nginx: client_max_body_size 20m) o usa una captura más pequeña.",
+        502: "Tu servidor no respondió a tiempo. Intenta de nuevo en un momento.",
+        504: "El servidor tardó demasiado (la IA se demoró). Intenta de nuevo; si sigue, sube el tiempo de espera del proxy (nginx: proxy_read_timeout 120s).",
+        524: "Cloudflare cortó la espera porque la IA tardó demasiado. Intenta de nuevo.",
+      };
+      throw new Error(porEstado[r.status] || `El servidor respondió con un error (${r.status}). Intenta de nuevo.`);
+    }
+    throw e;
+  }
+}
+
+/** Captura liviana para enviarla a leer (menos de ~1 MB, que es lo que dejan pasar muchos proxies) */
+async function capturaLiviana(f: File) {
+  let c = await comprimir(f, 1400, 0.82);
+  if (c.size > 900_000) c = await comprimir(f, 1100, 0.72);
+  if (c.size > 900_000) c = await comprimir(f, 900, 0.65);
+  return c;
+}
 const numero = (s: string) => Math.min(Number(s.replace(/\D/g, "")) || 0, 1e8);
 const clave = (marca: string, nombre: string) => norm(`${marca} ${nombre}`).replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -52,10 +86,10 @@ export default function Uno1Page() {
   listaRef.current = lista || [];
 
   const cargar = useCallback(async () => {
-    const r = await fetch("/api/admin/uno1");
-    const j = await r.json();
-    if (!r.ok) { toast(j.error || "No se pudo cargar", "err"); return; }
-    setLista(j.productos); setActivo(j.activo);
+    try {
+      const j = await respuesta<{ productos: ProductoUno1[]; activo: boolean }>(await fetch("/api/admin/uno1"));
+      setLista(j.productos); setActivo(j.activo);
+    } catch (e) { toast((e as Error).message || "No se pudo cargar", "err"); setLista([]); }
   }, [toast]);
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -65,10 +99,9 @@ export default function Uno1Page() {
   const leer = async (b: Borrador) => {
     try {
       const fd = new FormData();
-      fd.append("captura", await comprimir(b.archivo, 1600, 0.85), "captura.webp");
+      fd.append("captura", await capturaLiviana(b.archivo), "captura.webp");
       const r = await fetch("/api/admin/uno1/leer", { method: "POST", body: fd });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || "No se pudo leer");
+      const d = await respuesta<{ nombre: string; marca: string; tallas: string[]; costo: number; domiProveedor: boolean; foto: Caja | null }>(r);
       const { blob } = await recortarFoto(b.archivo, d.foto as Caja | null);
       const k = clave(d.marca, d.nombre);
       const igual = listaRef.current.find((p) => clave(p.marca, p.nombre) === k);
@@ -108,9 +141,9 @@ export default function Uno1Page() {
     fd.append("datos", JSON.stringify(b.unir && b.unirA ? { id: b.unirA } : {
       nombre: b.nombre, marca: b.marca, tallas: b.tallas, costo: b.costo, domiProveedor: b.domiProveedor, precio: b.precio, domicilioGratis: b.domicilioGratis,
     }));
-    const r = await fetch("/api/admin/uno1", { method: "POST", body: fd });
-    const j = await r.json();
-    if (!r.ok) { cambiar(b.key, { estado: "listo", error: j.error || "No se pudo guardar" }); return; }
+    let j: { producto: ProductoUno1 };
+    try { j = await respuesta(await fetch("/api/admin/uno1", { method: "POST", body: fd })); }
+    catch (e) { cambiar(b.key, { estado: "listo", error: (e as Error).message || "No se pudo guardar" }); return; }
     if (b.fotoUrl) URL.revokeObjectURL(b.fotoUrl);
     setBorradores((l) => l.filter((x) => x.key !== b.key));
     setLista((l) => {
@@ -249,8 +282,7 @@ function Fila({ p, onGuardado, onBorrado }: { p: ProductoUno1; onGuardado: (p: P
     setBusy(true);
     try {
       const r = await fetch("/api/admin/uno1", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, ...body }) });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error || "No se pudo guardar");
+      const j = await respuesta<{ producto: ProductoUno1 }>(r);
       onGuardado(j.producto); return true;
     } catch (err) { toast((err as Error).message, "err"); return false; }
     finally { setBusy(false); }
@@ -266,8 +298,7 @@ function Fila({ p, onGuardado, onBorrado }: { p: ProductoUno1; onGuardado: (p: P
       fd.append("foto", await comprimir(f, 1400, 0.88), "foto.webp");
       fd.append("datos", JSON.stringify({ id: p.id }));
       const r = await fetch("/api/admin/uno1", { method: "POST", body: fd });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error || "No se pudo subir");
+      const j = await respuesta<{ producto: ProductoUno1 }>(r);
       onGuardado(j.producto); toast("Foto agregada ✔");
     } catch (err) { toast((err as Error).message, "err"); }
     finally { setBusy(false); }
