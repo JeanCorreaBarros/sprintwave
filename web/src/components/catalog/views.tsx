@@ -53,7 +53,7 @@ export function HomeView() {
     else if (sl.accion === "producto" && sl.valor) openProduct(sl.valor);
     else go("shop");
   };
-  // Lo más nuevo: sin los 1.1; primero los que están en promoción y luego el resto, en otro orden en cada visita
+  // Elegidos para ti: sin los 1.1; primero los que están en promoción y luego el resto, en otro orden en cada visita
   const semilla = useSemillaVisita();
   const nuevos = useMemo(() => {
     const base = avail.filter((p) => !p.uno1);
@@ -69,7 +69,7 @@ export function HomeView() {
         base={nuevaSlide({ id: "base", titulo: A.heroTitulo, texto: A.eslogan, boton: "Ver colección", tallas: true })} />
 
       {A.guiaTalla?.banner && <BannerTalla />}
-      <Head title="Lo más nuevo" action="Ver todo →" onAction={() => go("shop")} />
+      <Head title="Elegidos para ti" action="Ver todo →" onAction={() => go("shop")} />
       <Rail items={nuevos} />
       {promo.length > 0 && <>
         <Head title="🔥 En promoción" action="Ver todo →" onAction={() => go("shop", { promo: true })} />
