@@ -10,6 +10,7 @@ import { mezclar, useSemillaVisita } from "./mezcla";
 import { Hero } from "./Hero";
 import { nuevaSlide, PORTADA_DEFAULT, type Slide } from "@/lib/portada";
 import { ProductCard } from "./ProductCard";
+import { FilaDesliza } from "./FilaDesliza";
 import { ComoMedir, ejemploTabla } from "./ComoMedir";
 import { RedesSociales } from "./RedesSociales";
 import { PieTienda } from "./LinkPoliticas";
@@ -172,7 +173,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
   }, [productos, f, miTalla, semilla]);
 
   const Chip = ({ on, children, onClick, id }: { on: boolean; children: React.ReactNode; onClick: () => void; id: string }) => (
-    <button onClick={onClick} className={`relative flex-none rounded-full border px-3.5 py-2 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${on ? "border-ink text-white" : "border-line bg-card"}`}>
+    <button onClick={onClick} data-on={on} className={`relative flex-none rounded-full border px-3.5 py-2 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${on ? "border-ink text-white" : "border-line bg-card"}`}>
       {on && <motion.span layoutId={id} className="absolute inset-0 rounded-full bg-ink" transition={{ type: "spring", damping: 25, stiffness: 350 }} />}
       <span className="relative">{children}</span>
     </button>
@@ -206,17 +207,17 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
             {cats.map((c) => <Chip id="cat" key={c} on={f.cat === c} onClick={() => { setF({ cat: c }); setLimit(24); }}>{c}</Chip>)}
           </div>
         )}
-        {brands.length > 1 && <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+        {brands.length > 1 && <FilaDesliza total={brands.length} seleccion={f.brand} etiqueta="Ver marcas">
           <Chip id="brand" on={!f.brand} onClick={() => setF({ brand: "" })}>Todas</Chip>
-          {brands.map(([b]) => <Chip id="brand" key={b} on={f.brand === b} onClick={() => { setF({ brand: b }); setLimit(24); }}>{b}</Chip>)}
-        </div>}
+          {brands.map(([b, n]) => <Chip id="brand" key={b} on={f.brand === b} onClick={() => { setF({ brand: f.brand === b ? "" : b }); setLimit(24); }}>{b}<span className="ml-1 text-[11px] opacity-50">{n}</span></Chip>)}
+        </FilaDesliza>}
         {tallasFiltro.length > 0 && <div className="mt-1.5 flex items-center gap-2.5">
           <span className="flex-none text-[11px] font-bold uppercase tracking-widest">Mi talla</span>
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+          <div className="min-w-0 flex-1"><FilaDesliza seleccion={miTalla || ""} etiqueta="Ver tallas">
             {tallasFiltro.map((t) => (
               <Chip id="size" key={t} on={miTalla === t} onClick={() => { setMiTalla(miTalla === t ? null : t); setLimit(24); }}>{t}</Chip>
             ))}
-          </div>
+          </FilaDesliza></div>
         </div>}
         <div className="mt-2.5 flex flex-wrap items-center gap-3.5">
           <Toggle on={f.stock} label="Solo disponibles" onClick={() => setF({ stock: !f.stock })} />
