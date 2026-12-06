@@ -119,3 +119,13 @@ export async function listarClientes(filtro: (p: Pedido) => boolean = () => true
   for (const [k, t] of tallas) { const f = m.get(k); if (f) f.tallas = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x]) => x); }
   return [...m.values()].sort((a, b) => (b.ultimo || b.actualizado).localeCompare(a.ultimo || a.actualizado));
 }
+
+/** Borra clientes que no tienen ningún pedido (los que tienen historial no se borran nunca) */
+export const borrarClientes = (claves: string[]) => enCola(async () => {
+  const conPedidos = new Set((await listPedidos()).map((p) => claveCliente(p.cliente, p.id)));
+  const b = await leer();
+  const borrados = claves.filter((k) => b[k] && !conPedidos.has(k));
+  for (const k of borrados) delete b[k];
+  if (borrados.length) await escribir(b);
+  return borrados;
+});

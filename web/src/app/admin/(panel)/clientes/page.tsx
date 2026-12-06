@@ -1,11 +1,12 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Download, ExternalLink, Loader2, MessageCircle, Pencil, RefreshCw, Search, X } from "lucide-react";
+import { Check, ChevronDown, Download, ExternalLink, Loader2, MessageCircle, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, useAdmin } from "@/components/admin/AdminData";
 import { Btn, Card, inputCls, Page, Segmented, Stat } from "@/components/admin/ui";
 import { celularVisible } from "@/lib/cliente";
+import { ConfirmDialog } from "@/components/ui/Modal";
 import { money, waUrl } from "@/lib/format";
 
 type PedidoC = { id: string; fecha: string; estado: string; total: number; pares: number; items: { nombre: string; talla: string; qty: number; imagen: string }[] };
@@ -56,6 +57,21 @@ export default function Clientes() {
 
   const actualizar = (c: Cliente) => setLista((l) => l && l.map((x) => (x.clave === c.clave ? c : x)));
 
+  // eliminar clientes sin pedidos (uno o todos de una vez); los que tienen historial no se pueden borrar
+  const sinHistorial = (lista || []).filter((c) => !c.pedidos.length);
+  const [borrar, setBorrar] = useState<Cliente[] | null>(null);
+  const [borrando, setBorrando] = useState(false);
+  const confirmarBorrar = async () => {
+    if (!borrar) return;
+    setBorrando(true);
+    try {
+      const { borrados } = await api<{ borrados: string[] }>("/api/admin/clientes", { claves: borrar.map((c) => c.clave) }, "DELETE");
+      setLista((l) => l && l.filter((c) => !borrados.includes(c.clave)));
+      toast(borrados.length === 1 ? "Cliente eliminado" : `${borrados.length} clientes eliminados`);
+    } catch (e) { toast((e as Error).message, "err"); }
+    finally { setBorrando(false); setBorrar(null); }
+  };
+
   // Descargar la base en un archivo que abre Excel
   const descargar = () => {
     const filas = [["Nombre", "Celular", "Ciudad", "Dirección", "Pedidos", "Pares", "Total comprado", "Tallas", "Primer pedido", "Último pedido", "Notas"],
@@ -70,6 +86,7 @@ export default function Clientes() {
   return (
     <Page title="Clientes" sub="Cada persona que hace un pedido queda guardada aquí con sus datos y su historial de compras."
       actions={<div className="flex gap-2">
+        {sinHistorial.length > 0 && <Btn variant="ghost" onClick={() => setBorrar(sinHistorial)}><Trash2 size={16} />Eliminar sin historial ({sinHistorial.length})</Btn>}
         <Btn variant="ghost" onClick={descargar} disabled={!vistos.length}><Download size={16} />Descargar (Excel)</Btn>
         <Btn variant="ghost" onClick={cargar} disabled={cargando}><RefreshCw size={16} className={cargando ? "animate-spin" : ""} />Actualizar</Btn>
       </div>}>
@@ -96,16 +113,19 @@ export default function Clientes() {
         ) : (
           <ul className="grid gap-2">
             {vistos.map((c) => (
-              <FilaCliente key={c.clave} c={c} abierto={abierto === c.clave} alternar={() => setAbierto(abierto === c.clave ? null : c.clave)} alGuardar={actualizar} />
+              <FilaCliente key={c.clave} c={c} abierto={abierto === c.clave} alternar={() => setAbierto(abierto === c.clave ? null : c.clave)} alGuardar={actualizar} alBorrar={() => setBorrar([c])} />
             ))}
           </ul>
         )}
       </Card>
+      <ConfirmDialog open={!!borrar} danger confirmLabel={borrando ? "Eliminando…" : "Sí, eliminar"} onCancel={() => !borrando && setBorrar(null)} onConfirm={confirmarBorrar}
+        title={borrar?.length === 1 ? `¿Eliminar a ${borrar[0].nombre || "este cliente"}?` : `¿Eliminar ${borrar?.length} clientes sin historial?`}
+        text={`${borrar?.length === 1 ? "No tiene pedidos. Se borrarán sus datos" : "Ninguno tiene pedidos. Se borrarán sus datos"} (nombre, celular, dirección y notas) y no se puede deshacer. Si vuelve a pedir, se guarda de nuevo solo.`} />
     </Page>
   );
 }
 
-function FilaCliente({ c, abierto, alternar, alGuardar }: { c: Cliente; abierto: boolean; alternar: () => void; alGuardar: (c: Cliente) => void }) {
+function FilaCliente({ c, abierto, alternar, alGuardar, alBorrar }: { c: Cliente; abierto: boolean; alternar: () => void; alGuardar: (c: Cliente) => void; alBorrar: () => void }) {
   const { toast } = useAdmin();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState({ nombre: c.nombre, ciudad: c.ciudad, direccion: c.direccion, notas: c.notas });
@@ -179,7 +199,12 @@ function FilaCliente({ c, abierto, alternar, alGuardar }: { c: Cliente; abierto:
               {/* Historial */}
               <div>
                 <p className="mb-2 text-[12px] font-bold uppercase tracking-wider text-neutral-500">Historial de pedidos</p>
-                {!c.pedidos.length ? <p className="text-sm text-neutral-500">Sus pedidos fueron eliminados; sus datos siguen guardados.</p> : (
+                {!c.pedidos.length ? (
+                  <div className="grid gap-2 rounded-xl border border-dashed border-neutral-300 p-3 text-sm text-neutral-500">
+                    <p>No tiene pedidos guardados (nunca pidió o sus pedidos fueron eliminados).</p>
+                    <button onClick={alBorrar} className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-[13px] font-semibold text-red-600 hover:bg-red-50"><Trash2 size={14} />Eliminar cliente</button>
+                  </div>
+                ) : (
                   <ul className="grid gap-2">
                     {c.pedidos.map((p) => (
                       <li key={p.id} className="flex items-center gap-3 rounded-xl border border-neutral-200 p-2.5">
