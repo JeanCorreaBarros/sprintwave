@@ -53,13 +53,11 @@ export function HomeView() {
     else if (sl.accion === "producto" && sl.valor) openProduct(sl.valor);
     else go("shop");
   };
-  // Lo más nuevo: primero lo agregado en los últimos 30 días (lo más reciente adelante), y el resto cambia en cada visita
+  // Lo más nuevo: sin los 1.1; primero los que están en promoción y luego el resto, en otro orden en cada visita
   const semilla = useSemillaVisita();
   const nuevos = useMemo(() => {
-    const desde = new Date(Date.now() - 30 * 864e5).toISOString();
-    const recientes = avail.filter((p) => p.nuevo && p.nuevo >= desde).sort((a, b) => b.nuevo!.localeCompare(a.nuevo!)).slice(0, 8);
-    const ya = new Set(recientes.map((p) => p.id));
-    return [...recientes, ...mezclar(avail.filter((p) => !ya.has(p.id)), semilla)].slice(0, 12);
+    const base = avail.filter((p) => !p.uno1);
+    return [...mezclar(base.filter((p) => p.precioAntes), semilla), ...mezclar(base.filter((p) => !p.precioAntes), semilla)].slice(0, 12);
   }, [avail, semilla]);
   const promo = useMemo(() => avail.filter((p) => p.precioAntes).sort((a, b) => pct(b) - pct(a)).slice(0, 12), [avail]);
   const brands = countBrands(avail);
