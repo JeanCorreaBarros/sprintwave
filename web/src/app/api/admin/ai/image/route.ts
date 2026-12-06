@@ -38,10 +38,10 @@ export async function POST(req: Request) {
     headers: { Authorization: `Bearer ${key}` },
     body: form,
   });
-  if (!r.ok) return Response.json({ error: await openaiError(r) }, { status: 502 });
+  if (!r.ok) return Response.json({ error: await openaiError(r) }, { status: 422 });
   const j = await r.json();
   const b64 = j?.data?.[0]?.b64_json;
-  if (!b64) return Response.json({ error: "OpenAI no devolvió imagen" }, { status: 502 });
+  if (!b64) return Response.json({ error: "OpenAI no devolvió imagen" }, { status: 422 });
 
   await fs.mkdir(AI_DIR, { recursive: true });
   const name = `${p.id}-${estilo}-${Date.now()}.png`;

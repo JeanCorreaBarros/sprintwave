@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       temperature: 0.8,
     }),
   });
-  if (!r.ok) return Response.json({ error: await openaiError(r) }, { status: 502 });
+  if (!r.ok) return Response.json({ error: await openaiError(r) }, { status: 422 });
   const j = await r.json();
   return Response.json({ texto: j?.choices?.[0]?.message?.content?.trim() || "" });
 }

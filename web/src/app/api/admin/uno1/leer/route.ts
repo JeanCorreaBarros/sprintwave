@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   try { return await leer(req); } catch (e) {
     const m = (e as Error)?.name === "TimeoutError" ? "OpenAI tardó demasiado en responder. Intenta de nuevo." : `No se pudo leer la captura: ${(e as Error)?.message || e}`;
     console.error("[1.1 leer]", e);
-    return Response.json({ error: m }, { status: 500 });
+    return Response.json({ error: m }, { status: 422 });
   }
 }
 
@@ -49,7 +49,7 @@ async function leer(req: Request) {
       messages: [{ role: "user", content: [{ type: "text", text: PROMPT }, { type: "image_url", image_url: { url: `data:${f.type};base64,${b64}`, detail: "high" } }] }],
     }),
   });
-  if (!r.ok) return Response.json({ error: await openaiError(r) }, { status: 502 });
+  if (!r.ok) return Response.json({ error: await openaiError(r) }, { status: 422 });
   let d: Leido = {};
   try { d = JSON.parse((await r.json()).choices[0].message.content); } catch { return Response.json({ error: "No pude leer la captura" }, { status: 422 }); }
   const tallas = [...new Set((Array.isArray(d.tallas) ? d.tallas : []).map((t) => limpio(t, 6).replace(/[^\d.,½]/g, "")).filter(Boolean))].slice(0, 25);

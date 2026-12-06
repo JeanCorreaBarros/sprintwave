@@ -39,7 +39,7 @@ async function respuesta<T = Record<string, unknown>>(r: Response): Promise<T> {
         401: "Tu sesión se cerró: vuelve a entrar al panel.",
         404: "Tu servidor todavía no tiene esta función: actualízalo con la última versión.",
         413: "La captura es muy pesada para tu servidor (el proxy no la deja pasar). Sube el límite de tamaño (nginx: client_max_body_size 20m) o usa una captura más pequeña.",
-        502: "Tu servidor no respondió a tiempo. Intenta de nuevo en un momento.",
+        502: "Tu servidor (el proxy) cambió la respuesta por su propia página de error. Actualiza el servidor con la última versión e intenta de nuevo.",
         504: "El servidor tardó demasiado (la IA se demoró). Intenta de nuevo; si sigue, sube el tiempo de espera del proxy (nginx: proxy_read_timeout 120s).",
         524: "Cloudflare cortó la espera porque la IA tardó demasiado. Intenta de nuevo.",
       };

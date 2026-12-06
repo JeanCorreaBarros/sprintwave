@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ model: a.openaiModeloTexto || "gpt-4.1-mini", response_format: { type: "json_object" }, temperature: 0, messages: [{ role: "user", content }] }),
   });
-  if (!r.ok) return Response.json({ error: await openaiError(r) }, { status: 502 });
+  if (!r.ok) return Response.json({ error: await openaiError(r) }, { status: 422 });
   let data: { pedidoId?: string | null; items?: Leido[] } = {};
   try { data = JSON.parse((await r.json()).choices[0].message.content); } catch { return Response.json({ error: "No pude entender el documento" }, { status: 422 }); }
 
