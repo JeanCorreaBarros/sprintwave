@@ -94,6 +94,7 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
               className="absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-neutral-900 shadow-md backdrop-blur transition hover:scale-105">
               <ZoomIn size={15} />Zoom
             </button>
+            {p.uno1 && <span className="absolute left-3 top-3 z-10 rounded-lg bg-ink px-2.5 py-1 text-sm font-black tracking-wide text-white shadow-md">1.1</span>}
             <div ref={gal} onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
               className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto bg-card md:rounded-3xl">
               {p.imagenes.map((src, i) => (
@@ -127,7 +128,10 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
           <motion.div className="px-[18px] pt-2 md:px-0" initial="h" animate="s"
             variants={{ s: { transition: { staggerChildren: 0.05, delayChildren: 0.1 } } }}>
             {[
-              <p key="b" className="mb-1 mt-2.5 text-[11.5px] font-bold uppercase tracking-[.14em] text-muted">{[p.marca, cap(p.modelo)].filter(Boolean).join(" · ")}</p>,
+              <p key="b" className="mb-1 mt-2.5 flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-[.14em] text-muted">
+                {p.uno1 && <span className="rounded-md bg-ink px-2 py-0.5 text-[12px] font-black tracking-wide text-white">1.1</span>}
+                {[p.marca, cap(p.modelo)].filter(Boolean).join(" · ")}
+              </p>,
               <h1 key="n" className="mb-2 font-display text-[26px] font-extrabold uppercase leading-tight md:text-4xl">{p.nombre}</h1>,
               <div key="p" className="flex items-center gap-2.5 text-[22px] font-extrabold">
                 <AnimatePresence mode="popLayout">
