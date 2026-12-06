@@ -53,12 +53,9 @@ export function HomeView() {
     else if (sl.accion === "producto" && sl.valor) openProduct(sl.valor);
     else go("shop");
   };
-  // Elegidos para ti: sin los 1.1; primero los que están en promoción y luego el resto, en otro orden en cada visita
+  // Elegidos para ti: 12 productos al azar de todo el catálogo (sin los 1.1), distintos en cada visita
   const semilla = useSemillaVisita();
-  const nuevos = useMemo(() => {
-    const base = avail.filter((p) => !p.uno1);
-    return [...mezclar(base.filter((p) => p.precioAntes), semilla), ...mezclar(base.filter((p) => !p.precioAntes), semilla)].slice(0, 12);
-  }, [avail, semilla]);
+  const nuevos = useMemo(() => mezclar(avail.filter((p) => !p.uno1), semilla).slice(0, 12), [avail, semilla]);
   const promo = useMemo(() => avail.filter((p) => p.precioAntes).sort((a, b) => pct(b) - pct(a)).slice(0, 12), [avail]);
   const brands = countBrands(avail);
   return (
