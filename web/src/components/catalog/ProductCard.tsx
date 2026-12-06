@@ -41,6 +41,7 @@ export function ProductCard({ p, i = 0 }: { p: Producto; i?: number }) {
         ) : off ? (
           <span className="absolute left-2 top-2 rounded-md bg-sale px-2 py-1 text-[11px] font-bold text-white">-{off}% OFF</span>
         ) : null}
+        {p.uno1 && <span className={`absolute left-2 ${!p.disponible || off ? "top-9" : "top-2"} rounded-md bg-ink px-2 py-1 text-[11px] font-black tracking-wide text-white`}>1.1</span>}
         {p.disponible && (
           <motion.button aria-label={`Agregar ${p.nombre}`} whileTap={{ scale: 0.85 }}
             onClick={(e) => { e.stopPropagation(); openQuick(p.id); }}

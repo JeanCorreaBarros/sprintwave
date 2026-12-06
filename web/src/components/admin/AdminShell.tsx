@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { Activity, Calculator, ClipboardList, ExternalLink, GalleryHorizontal, PartyPopper, Contact, Gauge, Image as ImageIcon, Layers, Loader2, LogOut, Package, Settings, Store, Tags, Users } from "lucide-react";
+import { Activity, Calculator, ScanLine, ClipboardList, ExternalLink, GalleryHorizontal, PartyPopper, Contact, Gauge, Image as ImageIcon, Layers, Loader2, LogOut, Package, Settings, Store, Tags, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -15,6 +15,7 @@ type Item = { href: string; label: string; I: typeof Gauge; grupo?: string };
 const TENIS: Item[] = [
   { href: "/admin", label: "Inicio y escaneo", I: Gauge },
   { href: "/admin/productos", label: "Productos", I: Package },
+  { href: "/admin/uno1", label: "1.1", I: ScanLine },
   { href: "/admin/precios", label: "Precios y promos", I: Tags },
   { href: "/admin/en-vivo", label: "En vivo", I: Activity },
   { href: "/admin/pedidos", label: "Pedidos", I: ClipboardList },

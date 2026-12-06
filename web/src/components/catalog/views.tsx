@@ -125,7 +125,7 @@ function TextoSeo() {
 }
 
 // ---------- TIENDA ----------
-export type ShopFilters = { q: string; brand: string; cat: string; gen: string; stock: boolean; promo: boolean; sort: string };
+export type ShopFilters = { q: string; brand: string; cat: string; gen: string; stock: boolean; promo: boolean; sort: string; uno1?: boolean };
 const GENEROS: [string, string][] = [["mujer", "Mujer"], ["hombre", "Hombre"], ["unisex", "Unisex"]];
 export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFilters>) => void }) {
   const { productos, A, catalogo, uni } = useCatalog();
@@ -137,6 +137,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
   const [limit, setLimit] = useState(24);
   const semilla = useSemillaVisita();
   const brands = useMemo(() => countBrands(productos.filter((p) => p.disponible)), [productos]);
+  const hayUno1 = useMemo(() => productos.some((p) => p.uno1), [productos]);
   const generos = useMemo(() => GENEROS.filter(([g]) => productos.some((p) => p.genero === g)), [productos]);
 
   const list = useMemo(() => {
@@ -144,6 +145,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
     let l = productos.filter((p) => {
       if (f.stock && !p.disponible) return false;
       if (f.promo && !p.precioAntes) return false;
+      if (f.uno1 && !p.uno1) return false;
       if (f.brand && p.marca !== f.brand) return false;
       if (f.cat && p.categoria !== f.cat) return false;
       // Mujer y Hombre incluyen lo unisex; Unisex muestra solo lo unisex
@@ -210,6 +212,7 @@ export function ShopView({ f, setF }: { f: ShopFilters; setF: (p: Partial<ShopFi
         <div className="mt-2.5 flex flex-wrap items-center gap-3.5">
           <Toggle on={f.stock} label="Solo disponibles" onClick={() => setF({ stock: !f.stock })} />
           <Toggle on={f.promo} label="Promo" onClick={() => setF({ promo: !f.promo })} />
+          {hayUno1 && <Toggle on={!!f.uno1} label="1.1" onClick={() => { setF({ uno1: !f.uno1 }); setLimit(24); }} />}
           <select value={f.sort} onChange={(e) => setF({ sort: e.target.value })} className="ml-auto rounded-lg border border-line bg-card px-2.5 py-1.5 text-[13px]">
             <option value="mix">Para ti</option><option value="new">Más nuevos</option><option value="off">Mayor descuento</option>
             <option value="low">Menor precio</option><option value="high">Mayor precio</option><option value="az">A–Z</option>

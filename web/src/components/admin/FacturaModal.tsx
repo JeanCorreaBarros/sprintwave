@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "../ui/Modal";
 import { Btn, Field, inputCls, Segmented, Switch } from "./ui";
 import { calcularDomicilio, DOMICILIOS_DEFAULT } from "@/lib/domicilios";
+import { datosMensajes } from "./MensajesPedido";
 import { useAdmin } from "./AdminData";
 import { drawFactura, MENSAJES, type DatosFactura } from "@/lib/facturaCanvas";
 import { money } from "@/lib/format";
@@ -28,11 +29,16 @@ export function FacturaModal({ pedido, onClose }: { pedido: (DatosFactura & { ca
   // domicilio opcional: apagado por defecto; al prenderlo sugiere el valor de la zona del cliente
   const [conDom, setConDom] = useState(false);
   const [domicilio, setDomicilio] = useState(0);
+  const [domiGratis, setDomiGratis] = useState<string[]>([]);
+  useEffect(() => { datosMensajes().then((d) => setDomiGratis(d.domiGratis || [])).catch(() => {}); }, []);
   const sugerido = useMemo(() => {
     if (!pedido) return null;
     const pares = pedido.items.reduce((a, i) => a + i.qty, 0);
-    return calcularDomicilio(A?.domicilios || DOMICILIOS_DEFAULT, pedido.cliente, pares, A?.envioGratisDesde || 0);
-  }, [pedido, A?.domicilios, A?.envioGratisDesde]);
+    const d = calcularDomicilio(A?.domicilios || DOMICILIOS_DEFAULT, pedido.cliente, pares, A?.envioGratisDesde || 0);
+    // todos los productos traen domicilio gratis (1.1)
+    const ids = (pedido.items as { id?: string }[]).map((i) => i.id || "");
+    return ids.length && ids.every((id) => domiGratis.includes(id)) ? { ...d, valor: 0, gratis: true } : d;
+  }, [pedido, A?.domicilios, A?.envioGratisDesde, domiGratis]);
   const gratis = conDom && !!sugerido?.gratis && !domicilio;
 
   useEffect(() => {

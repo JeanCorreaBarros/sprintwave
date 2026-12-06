@@ -12,6 +12,7 @@ import { DOMICILIOS_DEFAULT } from "./domicilios";
 import { SEO_DEFAULT } from "./seo";
 import { POLITICAS_DEFAULT } from "./politicas";
 import { aplicarPrecios, PRECIOS_DEFAULT } from "./pricing";
+import { uno1Publicos } from "./uno1";
 
 /** Carpeta de datos: en Docker es /app/data (volumen); en desarrollo, ../data */
 export const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), "..", "data");
@@ -60,6 +61,7 @@ export const DEFAULTS: Ajustes = {
   domicilios: DOMICILIOS_DEFAULT,
   seo: SEO_DEFAULT,
   generos: {},
+  uno1Activo: true,
 };
 
 const PUBLIC_KEYS: (keyof AjustesPublicos)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible",
@@ -119,5 +121,7 @@ export async function getCatalogoPublico(): Promise<{ ajustes: AjustesPublicos; 
     const { desglose: _d, ...conPrecio } = aplicarPrecios(p, a);
     return { ...conPrecio, genero: a.generos?.[p.id] || generoAuto(p) };
   });
-  return { ajustes: ajustesPublicos(a), productos, actualizado: d.actualizado };
+  // + los productos 1.1 (si el filtro está prendido); su costo de mayorista no sale de aquí
+  const uno1 = (await uno1Publicos(a)).map((p) => ({ ...p, genero: a.generos?.[p.id] || p.genero }));
+  return { ajustes: ajustesPublicos(a), productos: [...productos, ...uno1], actualizado: d.actualizado };
 }

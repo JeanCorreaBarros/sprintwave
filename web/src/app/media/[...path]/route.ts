@@ -10,7 +10,7 @@ const MIME: Record<string, string> = { ".webp": "image/webp", ".png": "image/png
 export async function GET(_req: Request, ctx: RouteContext<"/media/[...path]">) {
   const parts = (await ctx.params).path;
   const rel = parts.join("/");
-  const allowed = /^(img|ai|hero)\/[\w.-]+\.(webp|png|jpe?g)$/i.test(rel) || /^cat\/[a-z0-9-]+\/[\w.-]+\.(webp|png|jpe?g)$/i.test(rel) || /^(logo|mascota)\.(png|jpe?g|webp|svg)$/i.test(rel);
+  const allowed = /^(img|ai|hero|u11)\/[\w.-]+\.(webp|png|jpe?g)$/i.test(rel) || /^cat\/[a-z0-9-]+\/[\w.-]+\.(webp|png|jpe?g)$/i.test(rel) || /^(logo|mascota)\.(png|jpe?g|webp|svg)$/i.test(rel);
   if (!allowed) return new Response("No encontrado", { status: 404 });
   const file = path.join(DATA_DIR, rel);
   try {
@@ -21,7 +21,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/media/[...path]">) 
         "X-Content-Type-Options": "nosniff",
         // un SVG nunca puede ejecutar código aunque lo abran directo
         ...(rel.toLowerCase().endsWith(".svg") ? { "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}),
-        "Cache-Control": (rel.startsWith("img/") || rel.startsWith("cat/")) ? "public, max-age=604800, immutable" : "public, max-age=60",
+        "Cache-Control": (rel.startsWith("img/") || rel.startsWith("cat/") || rel.startsWith("u11/")) ? "public, max-age=604800, immutable" : "public, max-age=60",
       },
     });
   } catch {

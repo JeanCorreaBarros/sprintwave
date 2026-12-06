@@ -140,7 +140,7 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
               ...(preciosTienda?.[p.id] ? [<div key="adm" className="mt-1.5"><PrecioTiendaAdmin grande tuyo={price}
                 tienda={(size && preciosTienda[p.id].tallas[size]) || preciosTienda[p.id].tienda} antes={size ? null : preciosTienda[p.id].antes} /></div>] : []),
               <StockPill key="s" p={p} t={t} modo={A.mostrarStock} />,
-              <EnvioGratisNota key="env" />,
+              <EnvioGratisNota key="env" gratis={p.domicilioGratis} />,
             ].map((el, i) => <motion.div key={i} variants={{ h: { opacity: 0, y: 12 }, s: { opacity: 1, y: 0 } }}>{el}</motion.div>)}
 
             <div className="mb-2.5 mt-5 flex items-baseline justify-between text-xs font-bold uppercase tracking-widest">

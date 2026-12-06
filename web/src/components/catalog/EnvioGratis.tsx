@@ -4,9 +4,15 @@ import { Truck } from "lucide-react";
 import { useCatalog } from "./context";
 
 /** Barra de "domicilio gratis desde N pares" en la bolsa */
-export function EnvioGratis({ n }: { n: number }) {
+export function EnvioGratis({ n, todoGratis = false }: { n: number; todoGratis?: boolean }) {
   const { A, uni } = useCatalog();
   const meta = A.envioGratisDesde || 0;
+  // todos los productos de la bolsa traen domicilio gratis
+  if (todoGratis && n) return (
+    <div className="flex items-center gap-2 rounded-xl bg-[#e6f4e6] px-3 py-2.5 text-[13px] font-semibold text-[#1f7a35]">
+      <Truck size={17} /><span>🎉 ¡Tu domicilio es <b>GRATIS</b>!</span>
+    </div>
+  );
   if (!meta || !n) return null;
   const ok = n >= meta, falta = meta - n;
   return (
@@ -23,8 +29,9 @@ export function EnvioGratis({ n }: { n: number }) {
 }
 
 /** Línea corta para la ficha del producto */
-export function EnvioGratisNota() {
+export function EnvioGratisNota({ gratis = false }: { gratis?: boolean }) {
   const { A, catalogo } = useCatalog();
+  if (gratis) return <p className="mt-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1f7a35]"><Truck size={15} />Domicilio GRATIS en este producto 🎉</p>;
   if (!A.envioGratisDesde) return null;
   return <p className="mt-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1f7a35]"><Truck size={15} />Domicilio GRATIS llevando {A.envioGratisDesde} {catalogo.tipo === "tenis" ? "pares" : "artículos"} o más</p>;
 }

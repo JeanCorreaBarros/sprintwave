@@ -208,7 +208,7 @@ Comprobante: ${url}
               <AnimatePresence>{before > total && <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}>Ahorras <b className="text-sale"><Ticker value={before - total} /></b></motion.span>}</AnimatePresence>
             </div>
             <div className="flex items-center justify-between text-[17px]"><span>Total</span><Ticker value={total} className="text-2xl font-extrabold" /></div>
-            <EnvioGratis n={n} />
+            <EnvioGratis n={n} todoGratis={lines.length > 0 && lines.every((l) => l.p.domicilioGratis)} />
 
             <div ref={form} onFocusCapture={() => setEscribiendo(true)} className="rounded-xl bg-bg p-3.5">
               <div className="mb-2.5 flex items-center justify-between text-sm font-semibold">

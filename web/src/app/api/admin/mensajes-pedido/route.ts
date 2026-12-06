@@ -3,6 +3,7 @@ import { DIAS, POLITICAS_DEFAULT } from "@/lib/politicas";
 import { limpiarMensajes, MENSAJES_DEFAULT } from "@/lib/mensajesPedido";
 import { getAjustes, saveAjustes } from "@/lib/store";
 import { DOMICILIOS_DEFAULT } from "@/lib/domicilios";
+import { idsDomiGratis } from "@/lib/uno1";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,9 @@ export async function GET() {
   return Response.json({
     mensajes: a.mensajesPedido?.length ? a.mensajesPedido : MENSAJES_DEFAULT,
     datos: { tienda: a.nombre, whatsapp: a.whatsappVisible || a.whatsapp, dia: DIAS[pol.diaPedidos], min: pol.diasMin, max: pol.diasMax,
-      domicilios: a.domicilios || DOMICILIOS_DEFAULT, gratisDesde: a.envioGratisDesde || 0 },
+      domicilios: a.domicilios || DOMICILIOS_DEFAULT, gratisDesde: a.envioGratisDesde || 0,
+      // productos (1.1) con domicilio gratis para el cliente
+      domiGratis: await idsDomiGratis() },
   });
 }
 

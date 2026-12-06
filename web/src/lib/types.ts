@@ -18,6 +18,10 @@ export type Producto = {
   categoria?: string;
   /** para el filtro Mujer / Hombre / Unisex */
   genero?: Genero;
+  /** producto 1.1 (subido desde capturas del proveedor) */
+  uno1?: boolean;
+  /** el cliente no paga domicilio en este producto */
+  domicilioGratis?: boolean;
 };
 export type Genero = "mujer" | "hombre" | "unisex";
 
@@ -82,6 +86,8 @@ export type Ajustes = AjustesPublicos & ConfigPrecios & {
   ultimoEscaneo?: ResumenEscaneo | null;
   /** horas entre escaneos automáticos (0 = apagado) */
   autoEscaneo: number;
+  /** filtro 1.1 en la tienda (false = no se muestran los productos 1.1) */
+  uno1Activo?: boolean;
   /** género elegido a mano por producto (si no, se calcula solo) */
   generos: Record<string, Genero>;
 };

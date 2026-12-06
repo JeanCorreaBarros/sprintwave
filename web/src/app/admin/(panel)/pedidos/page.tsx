@@ -97,11 +97,18 @@ export default function Pedidos() {
   }, [abierto, lista]);
 
   const byId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
+  // costo real de los productos 1.1 (lo que te cobra el proveedor)
+  const [costos11, setCostos11] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!yo?.master) return;
+    fetch("/api/admin/uno1").then((r) => (r.ok ? r.json() : null)).then((j) => j && setCostos11(Object.fromEntries((j.productos as { id: string; costo: number }[]).map((p) => ["u11-" + p.id, p.costo])))).catch(() => {});
+  }, [yo?.master]);
   /** Ganancia estimada: lo que paga el cliente − costo (con mayorista si el pedido llega al mínimo) */
   const ganancia = (p: Pedido) => {
     if (!A || (p.catalogo && p.catalogo !== "tenis")) return 0; // la ganancia se calcula solo en tenis (costo del proveedor)
     const may = p.pares >= A.minimoMayorista;
     const costo = p.items.reduce((s, i) => {
+      if (i.id in costos11) return s + costos11[i.id] * i.qty;
       const pr = byId.get(i.id);
       const tienda = pr?.tallas.find((t) => t.talla === i.talla)?.precio ?? pr?.precio ?? i.precio;
       return s + costoPar(tienda, A, may) * i.qty;

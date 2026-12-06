@@ -9,19 +9,21 @@ import { Modal } from "../ui/Modal";
 import { useAdmin } from "./AdminData";
 import { Btn, inputCls } from "./ui";
 
-type Datos = { tienda: string; whatsapp: string; dia: string; min: number; max: number; domicilios: ConfigDomicilios; gratisDesde: number };
+type Datos = { tienda: string; whatsapp: string; dia: string; min: number; max: number; domicilios: ConfigDomicilios; gratisDesde: number; domiGratis?: string[] };
 type Resp = { mensajes: PlantillaMensaje[]; datos: Datos };
 
 // Se piden una sola vez y se comparten entre todos los pedidos abiertos
 let cache: Promise<Resp> | null = null;
 /** Después de cambiar las zonas de domicilio, los mensajes se vuelven a pedir */
 export const recargarMensajes = () => { cache = null; };
+/** Los datos de los mensajes (zonas de domicilio, productos con domicilio gratis…), compartidos */
+export const datosMensajes = () => cargar().then((r) => r.datos);
 const cargar = (otra = false) => { if (!cache || otra) cache = fetch("/api/admin/mensajes-pedido").then((r) => r.json()); return cache; };
 
 const CLAVE = (id: string) => `msj-enviados-${id}`;
 
 /** En cada pedido: los mensajes en orden, listos para copiar o abrir en el WhatsApp del cliente */
-export function MensajesPedido({ p, master }: { p: { id: string; total: number; pares: number; cliente: { nombre?: string; celular?: string; ciudad?: string; direccion?: string } }; master: boolean }) {
+export function MensajesPedido({ p, master }: { p: { id: string; total: number; pares: number; items?: { id: string }[]; cliente: { nombre?: string; celular?: string; ciudad?: string; direccion?: string } }; master: boolean }) {
   const { toast } = useAdmin();
   const [r, setR] = useState<Resp | null>(null);
   const [enviados, setEnviados] = useState<string[]>([]);
@@ -32,7 +34,10 @@ export function MensajesPedido({ p, master }: { p: { id: string; total: number; 
     try { setEnviados(JSON.parse(localStorage.getItem(CLAVE(p.id)) || "[]")); } catch {}
   }, [p.id]);
   if (!r) return null;
-  const dom = r?.datos.domicilios ? calcularDomicilio(r.datos.domicilios, p.cliente, p.pares, r.datos.gratisDesde) : undefined;
+  const calc = r?.datos.domicilios ? calcularDomicilio(r.datos.domicilios, p.cliente, p.pares, r.datos.gratisDesde) : undefined;
+  // todos los productos del pedido traen domicilio gratis (1.1)
+  const todoGratis = !!p.items?.length && p.items.every((i) => r.datos.domiGratis?.includes(i.id));
+  const dom = calc && todoGratis ? { ...calc, valor: 0, gratis: true } : calc;
   const texto = (m: PlantillaMensaje) => llenarMensaje(conDomicilio(m), { ...r.datos, cliente: p.cliente.nombre || "", pedido: p.id, total: p.total, domicilio: dom });
   const marcar = (id: string) => {
     const l = [...new Set([...enviados, id])]; setEnviados(l);
