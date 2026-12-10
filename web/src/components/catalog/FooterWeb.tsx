@@ -77,6 +77,7 @@ export function FooterWeb() {
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1180px] items-center justify-between px-4 py-5 text-[12.5px] text-white/45">
           <span>© {new Date().getFullYear()} {A.nombre}. Todos los derechos reservados.</span>
+          <a href="/admin/login" rel="nofollow" className="ml-auto mr-2 rounded-full px-3 py-1.5 transition hover:bg-white/10 hover:text-white">Soy vendedor</a>
           <button onClick={subir} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-white/10 hover:text-white"><ArrowUp size={14} />Volver arriba</button>
         </div>
       </div>

@@ -144,6 +144,12 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
               {view === "bag" && <BagView />}
             </motion.div>
           </AnimatePresence>
+          {/* en el celular no hay pie de página: el acceso de vendedores va al final del inicio */}
+          {view === "home" && (
+            <p className="mt-10 text-center md:hidden">
+              <a href="/admin/login" rel="nofollow" className="text-[12.5px] text-muted underline underline-offset-4">Soy vendedor</a>
+            </p>
+          )}
         </main>
         <FooterWeb />
 
