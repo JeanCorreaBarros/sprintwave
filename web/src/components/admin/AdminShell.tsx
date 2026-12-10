@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { Activity, Calculator, Gift, ScanLine, ClipboardList, ExternalLink, GalleryHorizontal, PartyPopper, Contact, Gauge, Image as ImageIcon, Layers, Loader2, LogOut, Package, Settings, Store, Tags, Users } from "lucide-react";
+import { Activity, BadgePercent, Megaphone, Calculator, Gift, ScanLine, ClipboardList, ExternalLink, GalleryHorizontal, PartyPopper, Contact, Gauge, Image as ImageIcon, Layers, Loader2, LogOut, Package, Settings, Store, Tags, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -29,6 +29,7 @@ const TENIS: Item[] = [
 const TIENDA: Item[] = [
   { href: "/admin/catalogos", label: "Catálogos y WhatsApp", I: Layers },
   { href: "/admin/usuarios", label: "Usuarios", I: Users },
+  { href: "/admin/vendedores", label: "Vendedores", I: BadgePercent },
   { href: "/admin/negocio", label: "Mi negocio y logo", I: Store },
   { href: "/admin/ajustes", label: "Ajustes", I: Settings },
 ];
@@ -37,6 +38,11 @@ const TIENDA: Item[] = [
 function menu(yo: Yo): Item[] {
   const otros = yo.catalogos.filter((c) => c.tipo === "manual")
     .map((c) => ({ href: `/admin/c/${c.id}`, label: `${c.icono} ${c.nombre}`, I: Package, grupo: "Catálogos" }));
+  // Vendedor: solo vender (sus links, afiches para compartir y sus ventas)
+  if (yo.vendedor) return [
+    { href: "/admin/vender", label: "Vender", I: Megaphone, grupo: "Ventas" },
+    { href: "/admin/promos", label: "Afiches para redes", I: ImageIcon, grupo: "Ventas" },
+  ];
   if (yo.master) return [...TENIS.map((x) => ({ ...x, grupo: "👟 Tenis" })), ...otros, ...TIENDA.map((x) => ({ ...x, grupo: "Tienda" }))];
   // Encargado: solo sus catálogos y los pedidos de esos catálogos
   return [...otros, { href: "/admin/pedidos", label: "Pedidos", I: ClipboardList, grupo: "Ventas" }];
@@ -51,7 +57,7 @@ function Brand() {
       {A?.logo ? <img src={A.logo} alt="" className="h-9 max-w-[110px] rounded-md bg-white object-contain p-0.5" /> : null}
       <div className="leading-tight">
         <div className="font-display text-[15px] font-extrabold tracking-[.12em]">{A?.nombre || yo?.nombre || "…"}</div>
-        <small className="text-[11px] text-neutral-400">{yo ? (yo.master ? "Administrador" : `Encargado · ${yo.usuario}`) : ""}</small>
+        <small className="text-[11px] text-neutral-400">{yo ? (yo.master ? "Administrador" : yo.vendedor ? `Vendedor · ${yo.usuario}` : `Encargado · ${yo.usuario}`) : ""}</small>
       </div>
     </div>
   );

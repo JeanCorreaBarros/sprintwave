@@ -33,7 +33,9 @@ export function ProductSheet({ p, onClose }: { p: Producto | null; onClose: () =
 }
 
 function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
-  const { A, CM, flyToCart, toast, catalogo, preciosTienda, master, go } = useCatalog();
+  const { A, CM, flyToCart, toast, catalogo, preciosTienda, master, vendedor, go } = useCatalog();
+  // "Imagen para redes": el dueño y los vendedores conectados (el vendedor la comparte con su link)
+  const afiche = master || !!vendedor;
   const miTalla = useCart((s) => s.miTalla);
   const [size, setSize] = useState<string | null>(() => p.tallas.find((t) => t.talla === miTalla && t.stock > 0)?.talla ?? null);
   const [slide, setSlide] = useState(0);
@@ -204,8 +206,8 @@ function Inner({ p, onClose }: { p: Producto; onClose: () => void }) {
         </div>
         <Relacionados p={p} />
       </div>
-      <ShareModal open={share} onClose={() => setShare(false)} p={p} onImage={master ? () => { setShare(false); setPromo(true); } : undefined} />
-      {master && <PromoModal open={promo} onClose={() => setPromo(false)} p={p} />}
+      <ShareModal open={share} onClose={() => setShare(false)} p={p} onImage={afiche ? () => { setShare(false); setPromo(true); } : undefined} />
+      {afiche && <PromoModal open={promo} onClose={() => setPromo(false)} p={p} />}
       <AnimatePresence>
         {zoom && <ZoomViewer fotos={p.imagenes} inicio={slide} alt={p.nombre} onClose={(i) => {
           setZoom(false);

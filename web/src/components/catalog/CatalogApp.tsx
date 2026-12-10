@@ -20,12 +20,14 @@ import { Mascota } from "./Mascota";
 import { HomeModa } from "./HomeModa";
 import { SelectorCatalogos } from "./SelectorCatalogos";
 import { Ruleta } from "./Ruleta";
+import { capturarRefVendedor } from "@/lib/refCliente";
 
 const HASH: Record<View, string> = { home: "", shop: "#tienda", sizes: "#tallas", bag: "#pedido" };
 const fromHash = (h: string): View => (Object.entries(HASH).find(([, v]) => v && v === h)?.[0] as View) || "home";
 
-export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initialProductId, ciudad, preciosTienda, master = false }:
-  { productos: Producto[]; ajustes: AjustesPublicos; catalogo: CatalogoPublico; catalogos: CatalogoPublico[]; initialProductId?: string; ciudad?: string; preciosTienda?: PreciosTienda | null; master?: boolean }) {
+export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initialProductId, ciudad, preciosTienda, master = false, vendedor }:
+  { productos: Producto[]; ajustes: AjustesPublicos; catalogo: CatalogoPublico; catalogos: CatalogoPublico[]; initialProductId?: string; ciudad?: string; preciosTienda?: PreciosTienda | null; master?: boolean;
+    /** ID del vendedor conectado: sus links para compartir llevan ?v=ID */ vendedor?: string }) {
   const tenis = catalogo.tipo === "tenis";
   const base = tenis ? "" : `/c/${catalogo.id}`;
   const raiz = base || "/";
@@ -58,6 +60,8 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
     return () => window.removeEventListener("popstate", onPop);
   }, [initialProductId, base]);
   useEffect(() => { document.body.style.overflow = pid ? "hidden" : ""; }, [pid]);
+  // Llegó por el link de un vendedor (?v=ID): se guarda la referencia para atribuirle la venta
+  useEffect(() => { capturarRefVendedor(); }, []);
 
   const toast = useCallback((msg: string) => {
     const k = Date.now() + Math.random();
@@ -91,9 +95,9 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
     if (fly.current) fly.current.fly(src, rect, land); else land();
   }, [byId, add, doBump]);
 
-  const productLink = useCallback((id: string) => `${typeof location === "undefined" ? "" : location.origin}${base}/p/${encodeURIComponent(id)}`, [base]);
+  const productLink = useCallback((id: string) => `${typeof location === "undefined" ? "" : location.origin}${base}/p/${encodeURIComponent(id)}${vendedor ? `?v=${vendedor}` : ""}`, [base, vendedor]);
 
-  const ctx: Ctx = { productos, byId, A, CM, view, go, openProduct, openQuick: setQuick, flyToCart, toast, productLink, catalogo, catalogos, base, uni, ciudad, preciosTienda: preciosTienda || null, master };
+  const ctx: Ctx = { productos, byId, A, CM, view, go, openProduct, openQuick: setQuick, flyToCart, toast, productLink, catalogo, catalogos, base, uni, ciudad, preciosTienda: preciosTienda || null, master, vendedor };
   const temporada = useTemporada(A.temporada);
   const colT = coloresTemporada(temporada);
   const style = { "--ink": colT?.principal || A.colorPrincipal || "#111", "--bg": colT?.fondo || A.colorFondo || "#f3f0ea" } as CSSProperties;

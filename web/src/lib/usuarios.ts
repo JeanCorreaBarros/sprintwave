@@ -30,6 +30,13 @@ export async function claveNueva(pass: string) {
   const salt = crypto.randomBytes(16).toString("base64url");
   return { salt, hash: await derivar(pass, salt) };
 }
+/** ¿La contraseña coincide con esta sal y hash? (si no hay cuenta igual deriva, para no revelar por tiempo si existe) */
+export async function claveCoincide(cuenta: { salt: string; hash: string } | undefined, pass: string) {
+  const h = await derivar(pass, cuenta?.salt || "x".repeat(22));
+  if (!cuenta) return false;
+  const a = Buffer.from(h), b = Buffer.from(cuenta.hash);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 /** Devuelve el usuario si usuario+contraseña coinciden (y está activo) */
 export async function verificarUsuario(usuario: string, pass: string) {
   const u = (await getUsuarios()).find((x) => x.usuario === usuario.trim().toLowerCase());

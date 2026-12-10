@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { requireAdmin } from "@/lib/guard";
 import { adminUser } from "@/lib/auth";
 import { getCatalogos } from "@/lib/catalogos";
+import { getVendedores } from "@/lib/vendedores";
 import { claveNueva, getUsuarios, saveUsuarios, sinClave, usuarioValido, type Usuario } from "@/lib/usuarios";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   const usuario = String(b.usuario || "").trim().toLowerCase();
   if (!usuarioValido(usuario)) return Response.json({ error: "Usuario de 3 a 30 letras, números, punto o guion (sin espacios)" }, { status: 400 });
   const l = await getUsuarios();
-  if (usuario === adminUser() || l.some((u) => u.usuario === usuario)) return Response.json({ error: "Ese usuario ya existe" }, { status: 400 });
+  if (usuario === adminUser() || l.some((u) => u.usuario === usuario) || (await getVendedores()).some((v) => v.usuario === usuario)) return Response.json({ error: "Ese usuario ya existe" }, { status: 400 });
   const v = await validar(b, true);
   if ("error" in v) return Response.json(v, { status: 400 });
   const u: Usuario = { id: crypto.randomBytes(6).toString("hex"), usuario, nombre: v.nombre || usuario, catalogos: v.catalogos, activo: true, creado: new Date().toISOString(), ...(await claveNueva(v.pw)) };

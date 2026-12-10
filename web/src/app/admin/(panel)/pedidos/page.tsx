@@ -21,7 +21,10 @@ type Pedido = {
   mensajes?: Mensaje[]; leidoTienda?: number; notificaciones?: number; catalogo?: string;
   /** premio de la ruleta usado en este pedido */
   premio?: { texto: string; tipo: string; descuento: number };
+  /** vendedor al que se le atribuye la venta */
+  vendedor?: string; vendedorOrigen?: "link" | "manual";
 };
+type VendedorMin = { id: string; nombre: string; activo: boolean };
 type Mensaje = { de: "tienda" | "cliente"; texto: string; fecha: string };
 const sinLeer = (p: Pedido) => (p.mensajes || []).slice(p.leidoTienda || 0).filter((m) => m.de === "cliente").length;
 // Cada cuánto se actualiza sola la lista (0 = apagado). Se guarda en este navegador.
@@ -44,7 +47,12 @@ export default function Pedidos() {
   const [lista, setLista] = useState<Pedido[] | null>(null);
   const [q, setQ] = useState("");
   // desde Clientes: /admin/pedidos?q=ID abre la búsqueda de ese pedido
-  useEffect(() => { const x = new URLSearchParams(location.search).get("q"); if (x) setQ(x); }, []);
+  useEffect(() => { const s = new URLSearchParams(location.search); const x = s.get("q"); if (x) setQ(x); const v = s.get("vendedor"); if (v) setFvend(v); }, []);
+  // Vendedores (solo el dueño): para filtrar y reasignar pedidos
+  const [vendedores, setVendedores] = useState<VendedorMin[]>([]);
+  const [fvend, setFvend] = useState("");
+  useEffect(() => { if (master) api<{ vendedores: VendedorMin[] }>("/api/admin/vendedores").then((r) => setVendedores(r.vendedores)).catch(() => {}); }, [master]);
+  const nombreVend = (id?: string) => (id ? vendedores.find((v) => v.id === id)?.nombre || id : "");
   const [filtro, setFiltro] = useState<Estado | "todos">("todos");
   const [borrar, setBorrar] = useState<Pedido | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
@@ -120,6 +128,7 @@ export default function Pedidos() {
   };
 
   const visibles = (lista || []).filter((p) => (filtro === "todos" || p.estado === filtro) && (!fcat || (p.catalogo || "tenis") === fcat) &&
+    (!fvend || (fvend === "-" ? !p.vendedor : fvend === "*" ? !!p.vendedor : p.vendedor === fvend)) &&
     (!q.trim() || `${p.id} ${p.cliente.nombre} ${p.cliente.celular || ""} ${p.cliente.ciudad} ${p.items.map((i) => i.nombre).join(" ")}`.toLowerCase().includes(q.toLowerCase())));
   const activos = (lista || []).filter((p) => p.estado !== "cancelado");
   const nuevos = (lista || []).filter((p) => p.estado === "nuevo").length;
@@ -130,6 +139,12 @@ export default function Pedidos() {
     setLista((l) => l && l.map((p) => (p.id === id ? { ...p, ...local } : p)));
     const { leidoTienda: _l, ...envio } = body; void _l;
     try { await api("/api/admin/pedidos", { id, ...envio }, "PATCH"); } catch (e) { toast((e as Error).message, "err"); cargar(); }
+  };
+  /** El dueño reasigna el vendedor del pedido ("" = sin vendedor) */
+  const reasignar = async (id: string, vendedor: string) => {
+    setLista((l) => l && l.map((p) => (p.id === id ? { ...p, vendedor: vendedor || undefined, vendedorOrigen: vendedor ? "manual" : undefined } : p)));
+    try { await api("/api/admin/pedidos", { id, vendedor }, "PATCH"); toast(vendedor ? `Pedido asignado a ${nombreVend(vendedor)} ✔` : "Pedido sin vendedor ✔"); }
+    catch (e) { toast((e as Error).message, "err"); cargar(); }
   };
   const eliminar = async () => {
     if (!borrar) return;
@@ -180,6 +195,15 @@ export default function Pedidos() {
             ))}
           </div>
         )}
+        {master && vendedores.length > 0 && (
+          <label className="mb-2 flex w-fit items-center gap-2 rounded-xl border border-neutral-200 px-3 text-sm font-semibold text-neutral-700">Vendedor
+            <select value={fvend} onChange={(e) => setFvend(e.target.value)} className="h-9 cursor-pointer bg-transparent font-bold outline-none" aria-label="Filtrar por vendedor">
+              <option value="">Todos</option><option value="*">Con vendedor</option><option value="-">Sin vendedor</option>
+              {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}{v.activo ? "" : " (inactivo)"} · {(lista || []).filter((p) => p.vendedor === v.id).length}</option>)}
+            </select>
+          </label>
+        )}
+        {fvend && <p className="mb-2 text-sm text-neutral-600">{visibles.length} pedido{visibles.length === 1 ? "" : "s"} · {money(visibles.filter((p) => p.estado !== "cancelado").reduce((s, p) => s + p.total, 0))} sin contar cancelados</p>}
         <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto">
           {([["todos", "Todos", ""], ...ESTADOS] as [Estado | "todos", string, string][]).map(([v, l]) => (
             <button key={v} onClick={() => setFiltro(v)} className={`relative shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${filtro === v ? "text-white" : "text-neutral-600 hover:bg-neutral-100"}`}>
@@ -204,7 +228,7 @@ export default function Pedidos() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {p.items.slice(0, 3).map((i, k) => <img key={k} src={i.imagen} alt="" className="size-11 rounded-xl border-2 border-white object-cover" />)}
                     </div>
-                    <div className="min-w-0"><b className="font-mono">#{p.id}</b>{sinLeer(p) > 0 && <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 align-middle text-[11px] font-bold text-white"><MessageCircle size={11} />{sinLeer(p)}</span>}{p.premio && <span title={p.premio.descuento ? `Descuento de la ruleta: ${money(p.premio.descuento)}` : "Domicilio gratis (ruleta)"} className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-bold text-amber-800">🎁 {p.premio.texto}</span>} <span className="text-sm text-neutral-500">· {new Date(p.fecha).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}</span>
+                    <div className="min-w-0"><b className="font-mono">#{p.id}</b>{sinLeer(p) > 0 && <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 align-middle text-[11px] font-bold text-white"><MessageCircle size={11} />{sinLeer(p)}</span>}{p.premio && <span title={p.premio.descuento ? `Descuento de la ruleta: ${money(p.premio.descuento)}` : "Domicilio gratis (ruleta)"} className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-bold text-amber-800">🎁 {p.premio.texto}</span>} {p.vendedor && <span title={p.vendedorOrigen === "manual" ? "Asignado a mano" : "Llegó por su link"} className="ml-1.5 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 align-middle text-[11px] font-bold text-sky-800">🧑‍💼 {nombreVend(p.vendedor)}</span>} <span className="text-sm text-neutral-500">· {new Date(p.fecha).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}</span>
                       <p className="truncate text-sm">{cats.length > 1 && <span title={catDe(p)?.nombre}>{catDe(p)?.icono || "🛍️"} </span>}{p.cliente.nombre || "Cliente sin nombre"}{p.cliente.ciudad ? ` · ${p.cliente.ciudad}` : ""}</p></div>
                     <p className="truncate text-sm text-neutral-600">{p.pares} {(p.catalogo || "tenis") === "tenis" ? `par${p.pares > 1 ? "es" : ""}` : `und.`} · {p.items.map((i) => `${i.nombre} T${i.talla}`).join(", ")}</p>
                     <b>{money(p.total)}</b>
@@ -224,6 +248,18 @@ export default function Pedidos() {
                             <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-100 text-sm">
                               {p.items.map((i, k) => <li key={k} className="flex justify-between gap-2 px-3 py-2"><span>{i.nombre} · <b>T{i.talla}</b> x{i.qty}</span><b>{money(i.precio * i.qty)}</b></li>)}
                             </ul>
+                            {master && (vendedores.length > 0 || p.vendedor) && (
+                              <label className="flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm">
+                                <b>Vendedor</b>
+                                <select value={p.vendedor || ""} onChange={(e) => reasignar(p.id, e.target.value)}
+                                  className="h-9 rounded-lg border border-sky-200 bg-white px-2 font-semibold outline-none" aria-label="Vendedor del pedido">
+                                  <option value="">Sin vendedor</option>
+                                  {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}{v.activo ? "" : " (inactivo)"}</option>)}
+                                  {p.vendedor && !vendedores.some((v) => v.id === p.vendedor) && <option value={p.vendedor}>{p.vendedor}</option>}
+                                </select>
+                                <small className="text-sky-800">{p.vendedor ? (p.vendedorOrigen === "manual" ? "Asignado a mano" : "Llegó por su link") : "Asígnalo si la venta fue de un vendedor"}</small>
+                              </label>
+                            )}
                             <ClienteEditable p={p} guardar={(cliente) => patch(p.id, { cliente })} />
                             <MensajesPedido p={p} master={master} />
                             <ChatAdmin p={p} alEnviar={(np) => setLista((l) => l && l.map((x) => (x.id === np.id ? np : x)))} />

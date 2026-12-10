@@ -29,6 +29,10 @@ export type Pedido = {
   cliente: Cliente;
   imagen: boolean;
   notaInterna?: string;
+  /** ID del vendedor al que se le atribuye la venta (validado en el servidor; el dueño lo puede reasignar) */
+  vendedor?: string;
+  /** "link": llegó por el link del vendedor · "manual": lo asignó el dueño */
+  vendedorOrigen?: "link" | "manual";
   /** catálogo del pedido (los pedidos viejos no lo tienen: son de tenis) */
   catalogo?: string;
   /** Conversación tienda ↔ cliente (opcional: los pedidos antiguos no la tienen) */
@@ -52,7 +56,7 @@ export const idValido = (id: string) => /^[A-Z2-9]{8}$/.test(id);
 
 
 /** Crea el pedido recalculando TODO en el servidor (nunca se confía en precios del navegador) */
-export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string>; catalogo?: string; premio?: string; premioPara?: string }, dispositivo = ""): Promise<{ pedido: Pedido; avisoPremio?: string }> {
+export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string>; catalogo?: string; premio?: string; premioPara?: string }, dispositivo = "", vendedor?: string): Promise<{ pedido: Pedido; avisoPremio?: string }> {
   const raw = Array.isArray(input.items) ? input.items.slice(0, 30) : [];
   if (!raw.length) throw new Error("El pedido está vacío");
   const cliente = limpiarCliente(input.cliente || {});
@@ -84,6 +88,8 @@ export async function crearPedido(input: { items?: { id: string; talla: string; 
     cliente,
     imagen: false,
     catalogo,
+    // el vendedor lo decide el servidor (referencia firmada del link), nunca un campo del cuerpo de la petición
+    ...(vendedor ? { vendedor, vendedorOrigen: "link" as const } : {}),
   };
   // Premio de la ruleta: el servidor lo valida (firma, registro, vencimiento, un solo uso) y calcula el descuento él mismo
   let avisoPremio: string | undefined;

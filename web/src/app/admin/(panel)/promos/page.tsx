@@ -1,15 +1,16 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Copy, Dices, Download, Loader2, Scissors, Search, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { Copy, Dices, Download, Link2, Loader2, Scissors, Search, Share2, Sparkles, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, useAdmin } from "@/components/admin/AdminData";
+import { api, useAdmin, type AjustesPanel } from "@/components/admin/AdminData";
+import type { DatosVendedor } from "@/lib/vendedorPanel";
 import { Btn, Card, Field, inputCls, Page, Pill, Segmented, Switch } from "@/components/admin/ui";
 import { ESTILOS } from "@/lib/estilos";
 import { money } from "@/lib/format";
 import { aplicarPrecios } from "@/lib/pricing";
-import { downloadCanvas, drawPromo, type Formato } from "@/lib/promoCanvas";
-import type { Catalogo, Producto, ProductoManual } from "@/lib/types";
+import { downloadCanvas, drawPromo, shareCanvas, type Formato } from "@/lib/promoCanvas";
+import type { Catalogo, Producto, ProductoManual, ProductoPrivado } from "@/lib/types";
 import { DISENOS, drawDiseno, PALETAS, type Diseno, type Paleta } from "@/lib/disenosPromo";
 
 /** Producto de un catálogo manual → mismo formato que el catálogo público */
@@ -22,7 +23,14 @@ const PALETA_INICIAL: Paleta = { nombre: "Tus colores", a: "#e11d48", b: "#fff1f
 const TITULARES = ["", "Nuevo ingreso", "Últimas unidades", "Promo de la semana", "Más vendido", "Edición limitada"];
 
 export default function Promos() {
-  const { A, productos, toast } = useAdmin();
+  const { A: Adueno, productos: prodDueno, toast, yo } = useAdmin();
+  // Vendedor: usa SOLO lo público de la tienda (precios finales, sin costos, proveedor ni márgenes) y no usa la IA
+  const vend = yo?.vendedor;
+  const [dv, setDv] = useState<DatosVendedor | null>(null);
+  useEffect(() => { if (vend) api<DatosVendedor>("/api/admin/vendedor").then(setDv).catch((e) => toast(e.message, "err")); }, [vend, toast]);
+  const A = useMemo<AjustesPanel | null>(() => (vend ? (dv?.ajustes ? ({ ...dv.ajustes, sitio: dv.sitio, openaiConfigurada: false } as unknown as AjustesPanel) : null) : Adueno), [vend, dv, Adueno]);
+  // (los productos públicos no traen tienda de origen: pasan el filtro de tiendas prendidas, ya vienen filtrados)
+  const productos = (vend ? dv?.productos || [] : prodDueno) as ProductoPrivado[];
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<Producto | null>(null);
   const [catalogos, setCatalogos] = useState<Catalogo[]>([]);
@@ -83,16 +91,19 @@ export default function Promos() {
     const base = esTenis ? productos.filter((p) => activa(p.fuente) && !ocultos.has(p.id)) : otros;
     return base.filter((p) => p.disponible && w.every((x) => (p.nombre + " " + p.marca).toLowerCase().includes(x))).slice(0, 40);
   }, [q, productos, otros, esTenis, A]);
+  // desde "Vender": /admin/promos?p=ID abre ese producto
+  const pInicial = useRef<string | null>(typeof location !== "undefined" ? new URLSearchParams(location.search).get("p") : null);
+  useEffect(() => { const id = pInicial.current; if (!id) return; const p = productos.find((x) => x.id === id); if (p) { setSel(p); pInicial.current = null; } }, [productos]);
   // si apagas la tienda del producto elegido, se suelta
   useEffect(() => { if (sel && esTenis && !list.some((p) => p.id === sel.id) && !q) setSel(null); }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pv0 = useMemo(() => (sel && A ? (esTenis ? aplicarPrecios({ ...sel, url: "" }, A) : sel) : null), [sel, A, esTenis]);
+  const pv0 = useMemo(() => (sel && A ? (esTenis && !vend ? aplicarPrecios({ ...sel, url: "" }, A) : sel) : null), [sel, A, esTenis]);
   // "Mostrar promo" apagado: solo el precio final, sin precio tachado ni % de descuento
   const pv = useMemo(() => (pv0 && !verPromo ? { ...pv0, precioAntes: null, tallas: pv0.tallas.map((t) => ({ ...t, precioAntes: null })) } : pv0), [pv0, verPromo]);
 
   useEffect(() => {
     if (!sel) return;
     setFoto(0); setFondo(null); setCaption(""); setRecorte(null);
-    if (!esTenis) return setItems([]);
+    if (!esTenis || vend) return setItems([]);
     api<{ items: AiItem[] }>(`/api/admin/ai/list?productId=${encodeURIComponent(sel.id)}`).then((r) => setItems(r.items)).catch(() => setItems([]));
   }, [sel, esTenis]);
   // Foto elegida: si ya se recortó antes, se reutiliza
@@ -131,6 +142,17 @@ export default function Promos() {
     } catch (e) { toast((e as Error).message, "err"); }
     setBusy(false);
   };
+  // Link del producto (con el ID del vendedor si es un vendedor) y compartir la imagen + texto con el link
+  const linkProducto = sel ? `${(A.sitio || location.origin).replace(/\/$/, "")}${esTenis ? "" : `/c/${catSel}`}/p/${encodeURIComponent(sel.id)}${vend ? `?v=${vend}` : ""}` : "";
+  const compartir = async () => {
+    if (!cv.current || !sel) return;
+    const texto = `👟 ${sel.nombre}${verPrecio && pv ? ` — ${money(pv.precio)}` : ""}\n🛒 Pídelo aquí: ${linkProducto}`;
+    try {
+      const ok = await shareCanvas(cv.current, `${sel.id}-${fmt}.jpg`, texto);
+      // sin "compartir" (computador): se descarga la imagen y se copia el texto con el link para pegarlo
+      if (!ok) { await navigator.clipboard.writeText(texto).catch(() => {}); toast("Imagen descargada y texto con el link copiado ✔"); }
+    } catch { /* el usuario cerró el menú de compartir */ }
+  };
   const genCaption = async () => {
     if (!sel) return;
     setCapBusy(true);
@@ -139,8 +161,8 @@ export default function Promos() {
   };
 
   return (
-    <Page title="Estudio de promos" sub="Quita el fondo de la foto y crea afiches con diseño, precio, tallas y tu WhatsApp. O genera una escena con IA."
-      actions={A.openaiConfigurada ? <Pill tone="green">OpenAI conectada</Pill> : <Link href="/admin/ajustes"><Pill tone="red">Configura tu llave de OpenAI →</Pill></Link>}>
+    <Page title={vend ? "Afiches para redes" : "Estudio de promos"} sub={vend ? "Crea un afiche, compártelo a tu Estado de WhatsApp o a Instagram con tu link de venta, o descárgalo." : "Quita el fondo de la foto y crea afiches con diseño, precio, tallas y tu WhatsApp. O genera una escena con IA."}
+      actions={vend ? undefined : A.openaiConfigurada ? <Pill tone="green">OpenAI conectada</Pill> : <Link href="/admin/ajustes"><Pill tone="red">Configura tu llave de OpenAI →</Pill></Link>}>
       <div className="grid gap-5 xl:grid-cols-[320px_1fr_380px]">
         {/* 1. Producto */}
         <Card title="1 · Elige el producto">
@@ -183,7 +205,7 @@ export default function Promos() {
                   </Btn>
                   {!recorte && !recortando && <small className="text-neutral-500">Gratis, en tu navegador. La primera vez descarga el recortador (~180 MB).</small>}
                 </div>
-                <div className="mt-4"><Segmented id="modo" value={modo} onChange={setModo} options={[["diseno", "✨ Diseños de afiche"], ["clasico", "Tarjeta / escena IA"]]} /></div>
+                <div className="mt-4"><Segmented id="modo" value={modo} onChange={setModo} options={[["diseno", "✨ Diseños de afiche"], ["clasico", vend ? "Tarjeta" : "Tarjeta / escena IA"]]} /></div>
                 {modo === "diseno" && <>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {(Object.entries(DISENOS) as [Diseno, string][]).map(([k, n]) => (
@@ -227,7 +249,7 @@ export default function Promos() {
                   {!recorte && <p className="mt-2 text-xs text-amber-700">Tip: quita el fondo para que el producto “flote” sobre el diseño, como en los afiches de marca.</p>}
                 </>}
               </Card>
-              {modo === "clasico" && esTenis && <Card title="Escena con IA">
+              {modo === "clasico" && esTenis && !vend && <Card title="Escena con IA">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {Object.entries(ESTILOS).map(([k, e]) => (
                     <motion.button key={k} whileTap={{ scale: 0.95 }} onClick={() => setEstilo(k)}
@@ -265,7 +287,7 @@ export default function Promos() {
                 </Card>
               )}
 
-              {esTenis && <Card title="✍️ Texto para publicar (IA)" right={<Segmented id="red" value={red} onChange={setRed} options={[["instagram", "Instagram"], ["whatsapp", "Estado WA"]]} />}>
+              {esTenis && !vend && <Card title="✍️ Texto para publicar (IA)" right={<Segmented id="red" value={red} onChange={setRed} options={[["instagram", "Instagram"], ["whatsapp", "Estado WA"]]} />}>
                 <AnimatePresence mode="wait">
                   {caption ? (
                     <motion.pre key="c" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="whitespace-pre-wrap rounded-xl bg-neutral-50 p-3 font-sans text-sm">{caption}</motion.pre>
@@ -309,8 +331,12 @@ export default function Promos() {
               ) : null}
               <Field label="Titular"><select className={inputCls} value={titular} onChange={(e) => setTitular(e.target.value)}>{TITULARES.map((t) => <option key={t} value={t}>{t || "Sin titular"}</option>)}</select></Field>
               {modo === "clasico" && !fondo && <Segmented id="tema" value={tema} onChange={setTema} options={[["light", "Claro"], ["dark", "Oscuro"]]} />}
-              <Btn onClick={() => cv.current && downloadCanvas(cv.current, `${sel.id}-${fmt}-${modo === "diseno" ? diseno : fondo ? "ia" : "tarjeta"}.jpg`)}><Download size={16} />Descargar imagen</Btn>
-              <p className="text-xs text-neutral-500">{dominio ? `Abajo dice “Compra en ${dominio}”. ` : ""}Precio y tallas salen de tu catálogo ({pv ? money(pv.precio) : ""}), nunca los inventa la IA.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Btn variant="green" onClick={compartir}><Share2 size={16} />Compartir</Btn>
+                <Btn variant="ghost" onClick={() => navigator.clipboard.writeText(linkProducto).then(() => toast("Link copiado ✔")).catch(() => toast("No se pudo copiar", "err"))}><Link2 size={16} />Copiar link</Btn>
+              </div>
+              <Btn variant="ghost" onClick={() => cv.current && downloadCanvas(cv.current, `${sel.id}-${fmt}-${modo === "diseno" ? diseno : fondo ? "ia" : "tarjeta"}.jpg`)}><Download size={16} />Descargar imagen</Btn>
+              <p className="text-xs text-neutral-500">“Compartir” en el celular abre WhatsApp (Estado) o Instagram con la imagen{vend ? " y tu link de venta" : " y el link del producto"}. {dominio ? `Abajo dice “Compra en ${dominio}”. ` : ""}Precio y tallas salen de tu catálogo ({pv ? money(pv.precio) : ""}), nunca los inventa la IA.</p>
             </div>
           </Card>
         )}

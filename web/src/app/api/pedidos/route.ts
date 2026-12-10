@@ -5,6 +5,8 @@ import { contarPedido } from "@/lib/visitas";
 import { avisarAdmin } from "@/lib/adminPush";
 import { money } from "@/lib/format";
 import { dispositivoRuleta } from "@/lib/ruletaCookie";
+import { referenciaCookie } from "@/lib/refVendedor";
+import { vendedorDeLaVisita } from "@/lib/vendedores";
 
 export const dynamic = "force-dynamic";
 
@@ -19,13 +21,16 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     // el navegador del premio sale de la cookie del servidor, nunca del cuerpo del pedido
-    const { pedido, avisoPremio } = await crearPedido(body, await dispositivoRuleta());
+    // vendedor: solo de referencias FIRMADAS por el servidor (cookie httpOnly y su copia en localStorage), vigentes y de vendedores activos.
+    // Un "vendedor" escrito a mano en el cuerpo se ignora.
+    const vendedor = await vendedorDeLaVisita([await referenciaCookie(), body?.ref]);
+    const { pedido, avisoPremio } = await crearPedido(body, await dispositivoRuleta(), vendedor);
     contarPedido().catch(() => {});
     registrarCliente(pedido).catch(() => {});
     avisarAdmin("pedidos", `🛍️ Nuevo pedido #${pedido.id} · ${money(pedido.total)}`,
       `${pedido.cliente.nombre || "Cliente"}${pedido.cliente.ciudad ? " (" + pedido.cliente.ciudad + ")" : ""} · ${pedido.pares} ${pedido.catalogo && pedido.catalogo !== "tenis" ? `artículo${pedido.pares > 1 ? "s" : ""} · ${pedido.catalogo}` : `par${pedido.pares > 1 ? "es" : ""}`}`, "/admin/pedidos");
     // el código del premio no vuelve al navegador dentro del pedido
-    const { premio, ...resto } = pedido;
+    const { premio, vendedor: _v, vendedorOrigen: _o, ...resto } = pedido;
     const publico = { ...resto, premio: premio ? { texto: premio.texto, tipo: premio.tipo, valor: premio.valor, descuento: premio.descuento } : undefined };
     return Response.json({ pedido: publico, avisoPremio, token: uploadToken(pedido.id), clave: clienteToken(pedido.id) });
   } catch (e) {

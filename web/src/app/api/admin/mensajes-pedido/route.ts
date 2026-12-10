@@ -9,7 +9,9 @@ export const dynamic = "force-dynamic";
 
 // Plantillas de mensajes para los pedidos (las usa el dueño y los encargados; solo el dueño las edita)
 export async function GET() {
-  if (!(await sesion())) return Response.json({ error: "No autorizado" }, { status: 401 });
+  const s = await sesion();
+  if (!s) return Response.json({ error: "No autorizado" }, { status: 401 });
+  if (s.vendedor) return Response.json({ error: "No tienes permiso para esto" }, { status: 403 });
   const a = await getAjustes();
   const pol = { ...POLITICAS_DEFAULT, ...a.politicas };
   return Response.json({

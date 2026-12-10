@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { esMaster } from "@/lib/preciosAdmin";
+import { esMaster, miVendedor } from "@/lib/preciosAdmin";
 import { CatalogApp } from "@/components/catalog/CatalogApp";
 import { getTienda } from "@/lib/catalogos";
 
@@ -18,5 +18,5 @@ export default async function CatalogoPage(props: PageProps<"/c/[cat]">) {
   if (cat === "tenis") redirect("/");
   const t = await getTienda(cat);
   if (!t) notFound();
-  return <CatalogApp {...t} master={await esMaster()} />;
+  return <CatalogApp {...t} master={await esMaster()} vendedor={await miVendedor()} />;
 }

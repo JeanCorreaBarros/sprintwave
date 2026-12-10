@@ -4,6 +4,7 @@ import { puedeVer, sesion } from "@/lib/guard";
 import { conPedido, getPedido, listPedidos, PEDIDOS_DIR, savePedido, type EstadoPedido } from "@/lib/pedidos";
 import { limpiarCliente } from "@/lib/cliente";
 import { registrarCliente } from "@/lib/clientes";
+import { getVendedores } from "@/lib/vendedores";
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +22,21 @@ export async function GET(req: Request) {
 const ESTADOS: EstadoPedido[] = ["nuevo", "confirmado", "pagado", "enviado", "entregado", "cancelado"];
 export async function PATCH(req: Request) {
   const s = await sesion(); if (!s) return Response.json({ error: "No autorizado" }, { status: 401 });
-  const { id, estado, notaInterna, leido, cliente } = await req.json().catch(() => ({}));
+  const { id, estado, notaInterna, leido, cliente, vendedor } = await req.json().catch(() => ({}));
+  // reasignar el vendedor de un pedido: solo el dueño, y solo a un vendedor que exista ("" = sin vendedor)
+  if (vendedor !== undefined) {
+    if (!s.master) return Response.json({ error: "Solo el dueño puede reasignar el vendedor" }, { status: 403 });
+    if (vendedor !== "" && !(await getVendedores()).some((v) => v.id === vendedor)) return Response.json({ error: "Ese vendedor no existe" }, { status: 400 });
+  }
   return conPedido(String(id), async () => {
   const p = await getPedido(String(id));
   if (!p || !puedeVer(s, p.catalogo || "tenis")) return Response.json({ error: "No encontrado" }, { status: 404 });
   if (estado && ESTADOS.includes(estado)) p.estado = estado;
   if (typeof notaInterna === "string") p.notaInterna = notaInterna.slice(0, 500);
+  if (vendedor !== undefined) {
+    if (vendedor) { p.vendedor = vendedor; p.vendedorOrigen = "manual"; }
+    else { delete p.vendedor; delete p.vendedorOrigen; }
+  }
   if (leido) p.leidoTienda = (p.mensajes || []).length;
   // corregir los datos del cliente (nombre, celular, dirección…)
   if (cliente && typeof cliente === "object") p.cliente = limpiarCliente({ ...p.cliente, ...cliente });

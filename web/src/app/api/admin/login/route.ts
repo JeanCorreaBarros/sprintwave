@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { COOKIE, checkLogin, cookieMaxAge, createToken } from "@/lib/auth";
 import { verificarUsuario } from "@/lib/usuarios";
+import { verificarVendedor } from "@/lib/vendedores";
 import { borrar, cuantas, ipCliente, sumar } from "@/lib/limite";
 
 const VENTANA = 15 * 60e3;
@@ -18,7 +19,9 @@ export async function POST(req: Request) {
   if (cuantas(`login:ip:${ip}`, VENTANA) >= 8 || cuantas(`login:u:${quien}`, VENTANA) >= 20 || cuantas("login:total", VENTANA) >= 100)
     return Response.json({ error: "Demasiados intentos. Espera 15 minutos." }, { status: 429 });
   // El master (del .env) o un usuario creado en el panel
-  const uid = checkLogin(u, pw) ? "master" : (await verificarUsuario(u, pw))?.id;
+  // …o un vendedor (su sesión es "v-<id>": acceso limitado a vender)
+  const vend = async () => { const v = await verificarVendedor(u, pw); return v ? "v-" + v.id : undefined; };
+  const uid = checkLogin(u, pw) ? "master" : (await verificarUsuario(u, pw))?.id || (await vend());
   if (!uid) {
     sumar(`login:ip:${ip}`, VENTANA); sumar(`login:u:${quien}`, VENTANA); sumar("login:total", VENTANA);
     await new Promise((r) => setTimeout(r, 600));

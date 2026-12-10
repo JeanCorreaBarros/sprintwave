@@ -53,7 +53,7 @@ function aclarar(hex: string) {
 }
 
 export function PromoModal({ open, onClose, p }: { open: boolean; onClose: () => void; p: Producto }) {
-  const { A, productLink } = useCatalog();
+  const { A, productLink, toast } = useCatalog();
   const cv = useRef<HTMLCanvasElement>(null);
   const [fmt, setFmt] = useState<Formato>("story");
   const [diseno, setDiseno] = useState<Diseno>("gigante");
@@ -73,6 +73,15 @@ export function PromoModal({ open, onClose, p }: { open: boolean; onClose: () =>
     });
     return () => { alive = false; cancelAnimationFrame(id); };
   }, [open, fmt, diseno, paleta, color, p, A]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Imagen + texto con el link (si quien comparte es un vendedor conectado, el link lleva su ID ?v=…)
+  const compartir = async () => {
+    if (!cv.current) return;
+    const texto = `👟 ${p.nombre}\n🛒 Pídelo aquí: ${productLink(p.id)}`;
+    try {
+      // sin "compartir" (computador): se descarga la imagen y se copia el texto con el link
+      if (!(await shareCanvas(cv.current, `${p.id}-${fmt}.jpg`, texto))) { await navigator.clipboard.writeText(texto).catch(() => {}); toast("Imagen descargada y link copiado ✔"); }
+    } catch {}
+  };
   const Seg = <T extends string>({ v, set, opts }: { v: T; set: (x: T) => void; opts: [T, string, string?][] }) => (
     <div className="flex gap-1 rounded-xl bg-soft p-1">
       {opts.map(([k, l, s]) => (
@@ -112,7 +121,7 @@ export function PromoModal({ open, onClose, p }: { open: boolean; onClose: () =>
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         <button onClick={() => cv.current && downloadCanvas(cv.current, `${p.id}-${fmt}.jpg`)} className="flex h-[50px] items-center justify-center gap-2 rounded-xl border-[1.5px] border-ink font-semibold active:scale-95 transition"><Download size={19} />Descargar</button>
-        <button onClick={() => cv.current && shareCanvas(cv.current, `${p.id}-${fmt}.jpg`, `👟 ${p.nombre}\n${productLink(p.id)}`).catch(() => {})} className="flex h-[50px] items-center justify-center gap-2 rounded-xl bg-ink font-semibold text-white active:scale-95 transition"><Share2 size={19} />Compartir</button>
+        <button onClick={compartir} className="flex h-[50px] items-center justify-center gap-2 rounded-xl bg-ink font-semibold text-white active:scale-95 transition"><Share2 size={19} />Compartir</button>
       </div>
       <p className="text-center text-[12.5px] text-muted">En el celular, &quot;Compartir&quot; te deja enviarla directo al Estado de WhatsApp o a Instagram.</p>
     </Modal>

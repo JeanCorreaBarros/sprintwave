@@ -18,6 +18,10 @@ export async function preciosTiendaAdmin(): Promise<PreciosTienda | null> {
   return out;
 }
 
+/** Si el que abre la tienda es un vendedor conectado: su ID (sus links para compartir llevan ?v=ID) */
+export async function miVendedor(): Promise<string | undefined> {
+  return (await sesion())?.vendedor;
+}
 /** ¿El que abre la tienda es el dueño (master) con sesión iniciada? */
 export async function esMaster(): Promise<boolean> {
   return !!(await sesion())?.master;

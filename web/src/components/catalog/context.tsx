@@ -29,6 +29,8 @@ export type Ctx = {
   /** solo si el dueño está conectado: precio original de la tienda (nunca llega a un cliente) */
   /** el dueño con sesión iniciada (herramientas como "Crear imagen") */
   master: boolean;
+  /** ID del vendedor conectado (sus links llevan ?v=ID) */
+  vendedor?: string;
   preciosTienda: import("@/lib/preciosAdmin").PreciosTienda | null;
 };
 

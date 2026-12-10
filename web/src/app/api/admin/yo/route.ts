@@ -12,5 +12,5 @@ export async function GET() {
     .map((c) => ({ id: c.id, nombre: c.nombre, tipo: c.tipo, icono: c.icono, activo: c.activo, logo: c.logo || "", whatsappVisible: c.whatsappVisible || "" }));
   const a = await getAjustes();
   const tienda = { nombre: a.nombre, logo: a.logo, whatsappVisible: a.whatsappVisible, instagram: a.instagram };
-  return Response.json({ uid: s.uid, master: s.master, nombre: s.nombre, usuario: s.usuario, catalogos: cats, tienda });
+  return Response.json({ uid: s.uid, master: s.master, vendedor: s.vendedor, nombre: s.nombre, usuario: s.usuario, catalogos: cats, tienda });
 }

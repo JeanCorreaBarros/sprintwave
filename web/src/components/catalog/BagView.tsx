@@ -1,4 +1,5 @@
 "use client";
+import { leerRefLocal } from "@/lib/refCliente";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { EnvioGratis } from "./EnvioGratis";
 import { tomarCompraDirecta } from "./compraDirecta";
@@ -144,7 +145,7 @@ export function BagView() {
     try {
       // 1) El servidor crea el pedido y recalcula precios/stock
       const r = await fetch("/api/pedidos", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ catalogo: catalogo.id, items: lines.filter((l) => l.ok).map((l) => ({ id: l.p.id, talla: l.talla, qty: l.qty })), cliente, ...(premioAplica && premio ? { premio: premio.codigo, premioPara: parKey } : {}) }) });
+        body: JSON.stringify({ catalogo: catalogo.id, items: lines.filter((l) => l.ok).map((l) => ({ id: l.p.id, talla: l.talla, qty: l.qty })), cliente, ref: leerRefLocal(), ...(premioAplica && premio ? { premio: premio.codigo, premioPara: parKey } : {}) }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "No se pudo crear el pedido");
       const ped = j.pedido;
