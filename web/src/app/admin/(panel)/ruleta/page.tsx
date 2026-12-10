@@ -6,7 +6,7 @@ import { api, useAdmin } from "@/components/admin/AdminData";
 import { Btn, Card, Field, inputCls, Page, Pill, Segmented, Stat, Switch } from "@/components/admin/ui";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import { anguloFinal, RuedaRuleta } from "@/components/catalog/RuedaRuleta";
-import { limpiarRuleta, RULETA_DEFAULT, TIPOS_PREMIO, type ConfigRuleta, type PremioRuleta, type TipoPremio } from "@/lib/ruleta";
+import { limpiarRuleta, listaTerminos, RULETA_DEFAULT, terminosAuto, TIPOS_PREMIO, type ConfigRuleta, type PremioRuleta, type TipoPremio } from "@/lib/ruleta";
 import { money } from "@/lib/format";
 
 const COLORES = ["#16a34a", "#2563eb", "#db2777", "#f59e0b", "#7c3aed", "#0891b2", "#dc2626", "#111111", "#6b7280"];
@@ -192,6 +192,30 @@ export default function RuletaPage() {
             </div>
             {problemas.map((m) => <p key={m} className="mt-2 text-[13px] font-semibold text-red-600">{m}</p>)}
             <p className="mt-3 text-[12.5px] text-neutral-500">El sorteo lo hace tu servidor con estos pesos. Los clientes solo ven los textos y colores, nunca las probabilidades.</p>
+          </Card>
+
+          <Card title="📜 Términos y condiciones" right={<Segmented id="term" value={c.terminos ? "mios" : "auto"}
+            onChange={(v) => set({ terminos: v === "mios" ? (c.terminos || terminosAuto(c).join("\n")) : "" })}
+            options={[["auto", "Automáticos"], ["mios", "Los míos"]]} />}>
+            {c.terminos ? (
+              <>
+                <p className="mb-2 text-[12.5px] text-neutral-500">Escribe una condición por línea (hasta 30). El cliente los ve numerados debajo de la ruleta. Recuerda guardar.</p>
+                <textarea value={c.terminos} onChange={(e) => set({ terminos: e.target.value.slice(0, 4000) })} rows={12}
+                  className="w-full rounded-xl border border-neutral-200 p-3 text-[13px] leading-relaxed outline-none focus:border-neutral-900" />
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12px] text-neutral-500">
+                  <span>{c.terminos.split("\n").filter((l) => l.trim()).length} líneas · {c.terminos.length}/4000 letras</span>
+                  <button onClick={() => set({ terminos: terminosAuto(c).join("\n") })} className="font-semibold underline underline-offset-4">Empezar de nuevo desde los automáticos</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mb-2 text-[12.5px] text-neutral-500">Se arman solos con tu configuración (espera entre giros, días del premio, compra mínima). Para cambiarlos, elige <b>Los míos</b>.</p>
+                <ol className="grid list-decimal gap-1 rounded-xl bg-neutral-50 py-3 pl-8 pr-3 text-[12.5px] leading-relaxed text-neutral-600">
+                  {listaTerminos(c).map((t) => <li key={t}>{t}</li>)}
+                </ol>
+              </>
+            )}
+            <p className="mt-3 text-[12px] text-neutral-500">Consejo: no pongas aquí las probabilidades; basta con decir que no todas las casillas salen igual.</p>
           </Card>
         </div>
 

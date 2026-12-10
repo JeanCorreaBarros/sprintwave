@@ -8,7 +8,7 @@ import { useCatalog } from "./context";
 import { anguloFinal, RuedaRuleta } from "./RuedaRuleta";
 import { faltaTxt, useRuleta } from "@/lib/ruletaCliente";
 import { money } from "@/lib/format";
-import type { PremioGanado } from "@/lib/ruleta";
+import { listaTerminos, type PremioGanado } from "@/lib/ruleta";
 
 /** "10% OFF", "Domicilio gratis"… con el detalle de lo que vale */
 export const detallePremio = (p: Pick<PremioGanado, "tipo" | "valor">) =>
@@ -99,20 +99,7 @@ function Celebracion({ premio, colores, onListo }: { premio: PremioGanado; color
 /** Términos y condiciones del juego, armados con la configuración real de la ruleta */
 function Terminos({ R }: { R: NonNullable<ReturnType<typeof useCatalog>["A"]["ruletaPublica"]> }) {
   const [abierto, setAbierto] = useState(false);
-  const espera = R.soloUnaVez ? "Puedes participar una sola vez." : R.esperaHoras ? `Puedes girar una vez cada ${R.esperaHoras >= 48 && R.esperaHoras % 24 === 0 ? `${R.esperaHoras / 24} días` : `${R.esperaHoras} horas`}.` : "Puedes girar una vez por periodo.";
-  const items = [
-    `Juego promocional gratuito: no tienes que comprar nada para girar. ${espera}`,
-    "Solo se permite un giro por persona, por dispositivo y por conexión a internet (IP). Si varias personas comparten la misma red, puede que solo una pueda participar.",
-    "El resultado lo decide nuestro sistema al azar. No todas las casillas tienen la misma probabilidad de salir.",
-    `El premio dura ${R.diasPremio || 1} día${(R.diasPremio || 1) > 1 ? "s" : ""} desde que lo ganas y queda guardado en este navegador o celular: si borras los datos del navegador o cambias de celular, se pierde.`,
-    "Los descuentos (% o $) aplican a un solo par o producto, el que tú elijas en tu bolsa. El descuento en pesos nunca supera el precio de ese par.",
-    "El domicilio gratis aplica al pedido donde uses el premio, dentro de nuestras zonas de entrega.",
-    ...(R.compraMinima ? [`Para usar el premio, tu pedido debe ser de mínimo ${money(R.compraMinima)}.`] : []),
-    "Cada premio se usa una sola vez, en un solo pedido. No es acumulable con otros premios de la ruleta, no se cambia por dinero y no es transferible.",
-    "Si ganas un premio nuevo, reemplaza al que tenías sin usar.",
-    "El pedido queda sujeto a disponibilidad de tallas y stock.",
-    "Podemos modificar, pausar o terminar el juego en cualquier momento. Un premio obtenido por fallas técnicas o uso indebido (por ejemplo, intentar girar varias veces cambiando de red o de navegador) puede anularse.",
-  ];
+  const items = listaTerminos(R);
   return (
     <div className="w-full">
       <button onClick={() => setAbierto((v) => !v)} className="mx-auto flex items-center gap-1 text-[12.5px] font-semibold text-muted underline underline-offset-4" aria-expanded={abierto}>

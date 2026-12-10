@@ -24,11 +24,15 @@ export type ConfigRuleta = {
   /** compra mínima para usar el premio (0 = sin mínimo) */
   compraMinima: number;
   premios: PremioRuleta[];
+  /** términos y condiciones propios (uno por línea). Vacío = los automáticos */
+  terminos?: string;
 };
 /** Lo único de la ruleta que ve el cliente: textos y colores (sin pesos) */
 export type RuletaPublica = { activa: boolean; titulo: string; casillas: { texto: string; color: string }[]; compraMinima: number;
   /** reglas para los términos y condiciones (no incluye probabilidades) */
-  esperaHoras?: number; soloUnaVez?: boolean; diasPremio?: number };
+  esperaHoras?: number; soloUnaVez?: boolean; diasPremio?: number;
+  /** términos propios del dueño (uno por línea); vacío = automáticos */
+  terminos?: string };
 /** Premio ganado, tal como lo guarda el navegador (el servidor tiene el registro real) */
 export type PremioGanado = { codigo: string; texto: string; tipo: Exclude<TipoPremio, "nada">; valor: number; vence: string; compraMinima: number };
 /** Premio aplicado a un pedido */
@@ -86,7 +90,38 @@ export function limpiarRuleta(v: unknown): ConfigRuleta {
     diasPremio: Math.round(num(r.diasPremio, 1, 90, 3)),
     compraMinima: Math.round(num(r.compraMinima, 0, 1e8, 0)),
     premios,
+    terminos: limpiarTerminos(r.terminos),
   };
+}
+
+/** Términos propios: texto plano, hasta 30 líneas y 4.000 letras (sin caracteres de control) */
+function limpiarTerminos(v: unknown) {
+  return String(v ?? "").replace(/\r/g, "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ")
+    .split("\n").map((l) => l.trim().slice(0, 400)).filter(Boolean).slice(0, 30).join("\n").slice(0, 4000);
+}
+/** Términos en lista: los propios (quitando numeración "1." o viñetas) o, si no hay, los automáticos */
+export function listaTerminos(r: Pick<RuletaPublica, "terminos" | "esperaHoras" | "soloUnaVez" | "diasPremio" | "compraMinima">) {
+  const propios = (r.terminos || "").split("\n").map((l) => l.replace(/^\s*(\d+[.)-]|[-•*])\s*/, "").trim()).filter(Boolean);
+  return propios.length ? propios : terminosAuto(r);
+}
+const pesos = (n: number) => "$" + Math.round(n).toLocaleString("es-CO");
+/** Términos y condiciones automáticos, armados con la configuración (sin probabilidades) */
+export function terminosAuto(r: Pick<RuletaPublica, "esperaHoras" | "soloUnaVez" | "diasPremio" | "compraMinima">) {
+  const h = r.esperaHoras || 24, d = r.diasPremio || 1;
+  const espera = r.soloUnaVez ? "Puedes participar una sola vez." : `Puedes girar una vez cada ${h >= 48 && h % 24 === 0 ? `${h / 24} días` : `${h} horas`}.`;
+  return [
+    `Juego promocional gratuito: no tienes que comprar nada para girar. ${espera}`,
+    "Solo se permite un giro por persona, por dispositivo y por conexión a internet (IP). Si varias personas comparten la misma red, puede que solo una pueda participar.",
+    "El resultado lo decide nuestro sistema al azar. No todas las casillas tienen la misma probabilidad de salir.",
+    `El premio dura ${d} día${d > 1 ? "s" : ""} desde que lo ganas y queda guardado en este navegador o celular: si borras los datos del navegador o cambias de celular, se pierde.`,
+    "Los descuentos (% o $) aplican a un solo par o producto, el que tú elijas en tu bolsa. El descuento en pesos nunca supera el precio de ese par.",
+    "El domicilio gratis aplica al pedido donde uses el premio, dentro de nuestras zonas de entrega.",
+    ...(r.compraMinima ? [`Para usar el premio, tu pedido debe ser de mínimo ${pesos(r.compraMinima)}.`] : []),
+    "Cada premio se usa una sola vez, en un solo pedido. No es acumulable con otros premios de la ruleta, no se cambia por dinero y no es transferible.",
+    "Si ganas un premio nuevo, reemplaza al que tenías sin usar.",
+    "El pedido queda sujeto a disponibilidad de tallas y stock.",
+    "Podemos modificar, pausar o terminar el juego en cualquier momento. Un premio obtenido por fallas técnicas o uso indebido (por ejemplo, intentar girar varias veces cambiando de red o de navegador) puede anularse.",
+  ];
 }
 
 /** La ruleta solo gira si está prendida, tiene 2+ casillas y algún peso > 0 */
@@ -95,7 +130,7 @@ export const ruletaLista = (c: ConfigRuleta) => c.activa && c.premios.length >= 
 export function ruletaPublica(c?: ConfigRuleta): RuletaPublica {
   const r = limpiarRuleta(c || RULETA_DEFAULT);
   return { activa: ruletaLista(r), titulo: r.titulo, casillas: r.premios.map((p) => ({ texto: p.texto, color: p.color })), compraMinima: r.compraMinima,
-    esperaHoras: r.esperaHoras, soloUnaVez: r.soloUnaVez, diasPremio: r.diasPremio };
+    esperaHoras: r.esperaHoras, soloUnaVez: r.soloUnaVez, diasPremio: r.diasPremio, terminos: r.terminos || "" };
 }
 
 /**
