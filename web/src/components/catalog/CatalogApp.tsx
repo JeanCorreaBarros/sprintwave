@@ -43,7 +43,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
 
   // Carrito guardado en el teléfono: se carga después de hidratar
   useEffect(() => { usarBolsaDe(catalogo.id); }, [catalogo.id]);
-  useLatido(view, pid ? byId[pid]?.nombre || pid : null);
+  useLatido(view, pid ? byId[pid]?.nombre || pid : null, (id) => byId[id]?.nombre);
   // Vista inicial desde el hash y navegación atrás/adelante
   useEffect(() => {
     setView(fromHash(location.hash));

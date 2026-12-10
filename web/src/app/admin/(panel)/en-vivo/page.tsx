@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/components/admin/AdminData";
 import { Card, Page, Stat } from "@/components/admin/ui";
 
-type Activo = { id: string; ciudad: string; region: string; pais: string; cc: string; inicio: number; ultimo: number; pagina: string; producto: string | null; disp: string; origen: string; carrito: number; actividad?: string | null };
+type Activo = { id: string; ip?: string; bolsa?: { n: string; t: string; q: number }[]; ciudad: string; region: string; pais: string; cc: string; inicio: number; ultimo: number; pagina: string; producto: string | null; disp: string; origen: string; carrito: number; actividad?: string | null };
 type Resumen = {
   ahora: number; activos: Activo[];
   hoy: { unicos: number; vistas: number; pedidos: number; ciudades: Record<string, number>; paises: Record<string, number>; productos: Record<string, number>; origenes: Record<string, number>; disp: Record<string, number>; horas: number[] };
@@ -90,7 +90,16 @@ export default function EnVivo() {
                     <p className="flex flex-wrap items-center gap-x-2 text-xs text-neutral-500">
                       <span className="inline-flex items-center gap-1"><DispIcon d={a.disp} />{a.disp}</span>· vino de {a.origen} · hace {hace(Date.now() - a.inicio)} en el sitio
                     </p>
+                    {a.ip && <p className="mt-0.5 text-xs text-neutral-500">IP <span className="select-all font-mono text-neutral-700">{a.ip}</span></p>}
                     <p className="mt-1 truncate text-sm"><Eye size={13} className="mr-1 inline text-neutral-400" />{a.producto ? <>Viendo <b>{a.producto}</b></> : <>En <b>{a.pagina}</b></>}</p>
+                    {!!a.bolsa?.length && (
+                      <ul className="mt-2 grid gap-1 rounded-xl bg-amber-50 p-2 text-xs">
+                        <li className="flex items-center gap-1 font-bold text-amber-800"><ShoppingBag size={12} />En la bolsa</li>
+                        {a.bolsa.map((it, i) => (
+                          <li key={i} className="flex justify-between gap-2"><span className="truncate font-semibold">{it.n}</span><span className="shrink-0 text-neutral-600">Talla {it.t} · x{it.q}</span></li>
+                        ))}
+                      </ul>
+                    )}
                     {a.actividad && <p className="mt-1 inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"><span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />{a.actividad}</p>}
                   </div>
                   {a.carrito > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800"><ShoppingBag size={12} />{a.carrito}</span>}
@@ -139,7 +148,7 @@ export default function EnVivo() {
           </div>
         </Card>
       </div>
-      <p className="mt-4 text-xs text-neutral-500">Privado: no se guardan IPs ni datos personales; la ubicación es aproximada (ciudad).</p>
+      <p className="mt-4 text-xs text-neutral-500">Solo tú lo ves. La IP y la bolsa se muestran mientras la persona está conectada y no se guardan; la ubicación es aproximada (ciudad).</p>
     </Page>
   );
 }

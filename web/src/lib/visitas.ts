@@ -9,13 +9,15 @@ import { DATA_DIR } from "./store";
 
 /**
  * Analítica propia y liviana: quién está viendo el catálogo AHORA y desde dónde.
- * No guarda IPs (solo un hash diario para contar visitantes únicos) ni usa cookies de rastreo.
+ * La IP y lo que hay en la bolsa solo se ven mientras la persona está conectada (en memoria, solo para el panel):
+ * nunca se escriben a disco. Para contar visitantes únicos se usa un hash diario, sin IP. Sin cookies de rastreo.
  */
 const DIR = path.join(DATA_DIR, "visitas");
 const ACTIVO_MS = 70_000;
 
 export type Geo = { ciudad: string; region: string; pais: string; cc: string; lat: number | null; lon: number | null };
-export type Activo = Geo & { sid: string; inicio: number; ultimo: number; pagina: string; producto: string | null; disp: string; origen: string; carrito: number; actividad: string | null };
+export type ItemBolsa = { n: string; t: string; q: number };
+export type Activo = Geo & { sid: string; ip: string; inicio: number; ultimo: number; pagina: string; producto: string | null; disp: string; origen: string; carrito: number; bolsa: ItemBolsa[]; actividad: string | null };
 type Dia = { fecha: string; unicos: string[]; vistas: number; ciudades: Record<string, number>; paises: Record<string, number>; productos: Record<string, number>; origenes: Record<string, number>; disp: Record<string, number>; horas: number[]; pedidos: number };
 
 type G = { activos: Map<string, Activo>; geo: Map<string, Geo & { t: number }>; dia: Dia | null; sucio: boolean; timer?: NodeJS.Timeout };
@@ -91,7 +93,7 @@ function origenDe(ref: string, host: string) {
   } catch { return "Directo"; }
 }
 
-export async function registrarLatido(req: Request, body: { sid?: string; pagina?: string; producto?: string | null; ref?: string; carrito?: number; nueva?: boolean; actividad?: string | null }) {
+export async function registrarLatido(req: Request, body: { sid?: string; pagina?: string; producto?: string | null; ref?: string; carrito?: number; bolsa?: unknown; nueva?: boolean; actividad?: string | null }) {
   const sid = String(body.sid || "").slice(0, 40);
   if (!/^[\w-]{8,40}$/.test(sid)) return;
   const ua = req.headers.get("user-agent") || "";
@@ -109,7 +111,7 @@ export async function registrarLatido(req: Request, body: { sid?: string; pagina
   if (!a) {
     const geo = await ubicar(req, ip);
     const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
-    a = { ...geo, sid, inicio: ahora, ultimo: ahora, pagina, producto, disp, origen: origenDe(String(body.ref || ""), host) || "Directo", carrito: 0, actividad: null };
+    a = { ...geo, sid, ip: ip.slice(0, 45), inicio: ahora, ultimo: ahora, pagina, producto, disp, origen: origenDe(String(body.ref || ""), host) || "Directo", carrito: 0, bolsa: [], actividad: null };
     S.activos.set(sid, a);
     if (!/(?:^|;\s*)adm_session=/.test(req.headers.get("cookie") || ""))
       avisarVisitante(a.ciudad ? `${a.ciudad}${a.cc ? `, ${a.cc}` : ""}` : a.pais, () => S.activos.size);
@@ -124,7 +126,11 @@ export async function registrarLatido(req: Request, body: { sid?: string; pagina
   }
   if (!antes || body.nueva || producto !== antes.producto || pagina !== antes.pagina) d.vistas++;
   if (producto && producto !== antes?.producto) inc(d.productos, producto);
-  Object.assign(a, { ultimo: ahora, pagina, producto, carrito: Math.max(0, Math.min(+(body.carrito || 0), 999)), actividad: body.actividad ? String(body.actividad).slice(0, 80) : null });
+  const bolsa: ItemBolsa[] = Array.isArray(body.bolsa)
+    ? body.bolsa.slice(0, 12).map((x: { n?: unknown; t?: unknown; q?: unknown }) => ({ n: String(x?.n ?? "").slice(0, 50), t: String(x?.t ?? "").slice(0, 10), q: Math.max(0, Math.min(Number(x?.q) || 0, 99)) })).filter((x) => x.n && x.q)
+    : [];
+  if (ip) a.ip = ip.slice(0, 45);
+  Object.assign(a, { bolsa, ultimo: ahora, pagina, producto, carrito: Math.max(0, Math.min(+(body.carrito || 0), 999)), actividad: body.actividad ? String(body.actividad).slice(0, 80) : null });
   programarGuardado();
 }
 
