@@ -10,7 +10,7 @@ import { money } from "@/lib/format";
 import { aplicarPrecios } from "@/lib/pricing";
 import { downloadCanvas, drawPromo, type Formato } from "@/lib/promoCanvas";
 import type { Catalogo, Producto, ProductoManual } from "@/lib/types";
-import { DISENOS, drawDiseno, PALETAS, type Diseno } from "@/lib/disenosPromo";
+import { DISENOS, drawDiseno, PALETAS, type Diseno, type Paleta } from "@/lib/disenosPromo";
 
 /** Producto de un catálogo manual → mismo formato que el catálogo público */
 const aPublico = (p: ProductoManual): Producto => ({ id: p.id, nombre: p.nombre, marca: p.marca, modelo: p.categoria, categoria: p.categoria, descripcion: p.descripcion, precio: p.precio, precioAntes: p.precioAntes,
@@ -18,6 +18,7 @@ const aPublico = (p: ProductoManual): Producto => ({ id: p.id, nombre: p.nombre,
 const recortes = new Map<string, string>(); // foto → PNG sin fondo (se guarda mientras la página esté abierta)
 
 type AiItem = { name: string; url: string; estilo?: string; formato?: string; fecha?: string };
+const PALETA_INICIAL: Paleta = { nombre: "Tus colores", a: "#e11d48", b: "#fff1f2", acc: "#111111" };
 const TITULARES = ["", "Nuevo ingreso", "Últimas unidades", "Promo de la semana", "Más vendido", "Edición limitada"];
 
 export default function Promos() {
@@ -30,6 +31,11 @@ export default function Promos() {
   const [modo, setModo] = useState<"diseno" | "clasico">("diseno");
   const [diseno, setDiseno] = useState<Diseno>("rasgado");
   const [paleta, setPaleta] = useState("verde");
+  // Tu propia paleta: se recuerda en este navegador
+  const [mia, setMia] = useState<Paleta>(PALETA_INICIAL);
+  useEffect(() => { try { const g = JSON.parse(localStorage.getItem("promo-paleta") || "null"); if (g?.a) setMia({ ...PALETA_INICIAL, ...g }); } catch {} }, []);
+  const cambiarMia = (k: "a" | "b" | "acc", v: string) => { const n = { ...mia, [k]: v }; setMia(n); setPaleta("mia"); try { localStorage.setItem("promo-paleta", JSON.stringify(n)); } catch {} };
+  const paletaActual = paleta === "mia" ? mia : PALETAS[paleta] || PALETAS.verde;
   const [semilla, setSemilla] = useState(7);
   const [recorte, setRecorte] = useState<string | null>(null);
   const [recortando, setRecortando] = useState<string | null>(null);
@@ -60,8 +66,14 @@ export default function Promos() {
   const Ac = useMemo(() => (A && cat?.whatsapp ? { ...A, whatsapp: cat.whatsapp, whatsappVisible: cat.whatsappVisible || cat.whatsapp } : A), [A, cat]);
   const list = useMemo(() => {
     const w = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return (esTenis ? productos : otros).filter((p) => p.disponible && w.every((x) => (p.nombre + " " + p.marca).toLowerCase().includes(x))).slice(0, 30);
-  }, [q, productos, otros, esTenis]);
+    // tenis: solo lo que tu cliente puede ver (tiendas prendidas y productos no ocultos)
+    const ocultos = new Set(A?.ocultos || []);
+    const activa = (f?: string) => (f === "t2" ? A?.fuente2Activa === true : A?.fuente1Activa !== false);
+    const base = esTenis ? productos.filter((p) => activa(p.fuente) && !ocultos.has(p.id)) : otros;
+    return base.filter((p) => p.disponible && w.every((x) => (p.nombre + " " + p.marca).toLowerCase().includes(x))).slice(0, 40);
+  }, [q, productos, otros, esTenis, A]);
+  // si apagas la tienda del producto elegido, se suelta
+  useEffect(() => { if (sel && esTenis && !list.some((p) => p.id === sel.id) && !q) setSel(null); }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
   const pv = useMemo(() => (sel && A ? (esTenis ? aplicarPrecios({ ...sel, url: "" }, A) : sel) : null), [sel, A, esTenis]);
 
   useEffect(() => {
@@ -74,9 +86,9 @@ export default function Promos() {
   useEffect(() => { setRecorte(sel ? recortes.get(sel.imagenes[foto]) || null : null); }, [sel, foto]);
   useEffect(() => {
     if (!pv || !Ac || !cv.current) return;
-    if (modo === "diseno") drawDiseno(cv.current, { ...pv, imagenes: [pv.imagenes[foto] || pv.imagenes[0], ...pv.imagenes] }, Ac, { formato: fmt, diseno, paleta: PALETAS[paleta], recorte, titular, semilla });
+    if (modo === "diseno") drawDiseno(cv.current, { ...pv, imagenes: [pv.imagenes[foto] || pv.imagenes[0], ...pv.imagenes] }, Ac, { formato: fmt, diseno, paleta: paletaActual, recorte, titular, semilla });
     else drawPromo(cv.current, pv, Ac, { formato: fmt, tema, fondoIA: fondo || undefined, titular });
-  }, [pv, Ac, fmt, tema, fondo, titular, modo, diseno, paleta, recorte, semilla, foto]);
+  }, [pv, Ac, fmt, tema, fondo, titular, modo, diseno, paletaActual, recorte, semilla, foto]);
   const quitar = async () => {
     if (!sel) return;
     const src = sel.imagenes[foto];
@@ -177,8 +189,28 @@ export default function Promos() {
                         <span className="w-5" style={{ background: pa.a }} /><span className="w-3" style={{ background: pa.b }} /><span className="w-2" style={{ background: pa.acc }} />
                       </button>
                     ))}
-                    <Segmented id="fmt-d" value={fmt} onChange={setFmt} options={[["story", "Historia"], ["post", "Post"], ["square", "Cuadrado"]]} />
+                    <button onClick={() => setPaleta("mia")} title="Tus colores" aria-label="Tus colores"
+                      className={`flex h-9 items-center gap-1 overflow-hidden rounded-full border-2 pr-2.5 text-[12px] font-semibold ${paleta === "mia" ? "border-neutral-900" : "border-neutral-200"}`}>
+                      <span className="h-full w-5" style={{ background: mia.a }} /><span className="h-full w-3" style={{ background: mia.b }} /><span className="h-full w-2" style={{ background: mia.acc }} />🎨 Tus colores
+                    </button>
                   </div>
+                  <AnimatePresence initial={false}>
+                    {paleta === "mia" && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                        <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-neutral-50 p-3">
+                          {([["a", "Color principal"], ["b", "Color claro"], ["acc", "Detalles / sello"]] as const).map(([k, n]) => (
+                            <label key={k} className="grid cursor-pointer gap-1 text-[12px] font-semibold text-neutral-600">{n}
+                              <span className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-white p-1.5">
+                                <input type="color" value={mia[k]} onChange={(e) => cambiarMia(k, e.target.value)} className="size-8 cursor-pointer rounded border-0 bg-transparent p-0" />
+                                <span className="font-mono text-[11.5px] uppercase text-neutral-500">{mia[k]}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                  <div className="mt-3"><Segmented id="fmt-d" value={fmt} onChange={setFmt} options={[["story", "Historia"], ["post", "Post"], ["square", "Cuadrado"]]} /></div>
                   {!recorte && <p className="mt-2 text-xs text-amber-700">Tip: quita el fondo para que el producto “flote” sobre el diseño, como en los afiches de marca.</p>}
                 </>}
               </Card>

@@ -85,8 +85,12 @@ function flecha(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: numbe
 }
 /** Cinta tipo etiqueta ("ON SALE!") */
 function cinta(ctx: CanvasRenderingContext2D, t: string, cx: number, cy: number, fondo: string, texto: string, D: string, rot = -0.06) {
+  const W = ctx.canvas.width, maxTexto = W - 260;
+  let fs = 46;
+  do { ctx.font = `900 ${fs}px ${D}`; fs -= 2; } while (ctx.measureText(t).width > maxTexto && fs > 24);
+  const w = ctx.measureText(t).width + 80, h = 84;
+  cx = Math.min(Math.max(cx, w / 2 + 70), W - w / 2 - 70); // que las puntas no se salgan
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
-  ctx.font = `900 46px ${D}`; const w = ctx.measureText(t).width + 80, h = 84;
   ctx.fillStyle = shade(fondo, -30);
   ctx.beginPath(); ctx.moveTo(-w / 2 - 50, -h / 2 + 18); ctx.lineTo(-w / 2 + 10, -h / 2 + 18); ctx.lineTo(-w / 2 + 10, h / 2 + 18); ctx.lineTo(-w / 2 - 50, h / 2 + 18); ctx.lineTo(-w / 2 - 28, 18); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(w / 2 + 50, -h / 2 + 18); ctx.lineTo(w / 2 - 10, -h / 2 + 18); ctx.lineTo(w / 2 - 10, h / 2 + 18); ctx.lineTo(w / 2 + 50, h / 2 + 18); ctx.lineTo(w / 2 + 28, 18); ctx.closePath(); ctx.fill();
@@ -95,6 +99,32 @@ function cinta(ctx: CanvasRenderingContext2D, t: string, cx: number, cy: number,
   ctx.fillStyle = texto; ctx.textAlign = "center"; ctx.fillText(t, 0, 16);
   ctx.restore();
 }
+/** Texto centrado dentro de un círculo de radio r: lo parte en 1–3 líneas y elige la letra más grande que quepa */
+function textoEnCirculo(ctx: CanvasRenderingContext2D, t: string, r: number, D: string, max: number) {
+  const palabras = t.split(/\s+/).filter(Boolean);
+  let mejor = { size: 0, lineas: [t] };
+  for (let n = 1; n <= Math.min(3, palabras.length); n++) {
+    // reparte las palabras en n líneas lo más parejas posible
+    const por = Math.ceil(palabras.join(" ").length / n), lineas: string[] = [];
+    let cur = "";
+    for (const w of palabras) { if (cur && (cur + " " + w).length > por && lineas.length < n - 1) { lineas.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }
+    lineas.push(cur);
+    for (let s = max; s >= 18; s -= 2) {
+      ctx.font = `900 ${s}px ${D}`;
+      const alto = lineas.length * s * 1.02;
+      const ancho = Math.max(...lineas.map((l) => ctx.measureText(l).width));
+      // cabe si la caja de texto entra en el círculo (con margen)
+      if (Math.hypot(ancho / 2, alto / 2) <= r * 0.84) { if (s > mejor.size) mejor = { size: s, lineas }; break; }
+    }
+  }
+  ctx.font = `900 ${mejor.size}px ${D}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const h = mejor.size * 1.02;
+  mejor.lineas.forEach((l, i) => ctx.fillText(l, 0, (i - (mejor.lineas.length - 1) / 2) * h + mejor.size * 0.06));
+  ctx.textBaseline = "alphabetic";
+}
+/** Palabra corta del titular para textos verticales o pequeños */
+const corto = (t?: string) => ({ "Nuevo ingreso": "NUEVO", "Últimas unidades": "ÚLTIMAS", "Promo de la semana": "PROMO", "Más vendido": "TOP", "Edición limitada": "LIMITED" } as Record<string, string>)[t || ""] || (t || "NEW").split(" ")[0].toUpperCase().slice(0, 9);
+
 function shade(hex: string, n: number) {
   const v = parseInt(hex.slice(1), 16);
   const c = (x: number) => Math.max(0, Math.min(255, x + n));
@@ -191,6 +221,7 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
   const { a, b, acc } = o.paleta;
   const off = pct(p);
   const etiqueta = off ? `-${off}% OFF` : (o.titular || "NUEVO").toUpperCase();
+  const tit = (o.titular || "").toUpperCase();
   const word = palabra(p);
   const story = o.formato === "story", sq = o.formato === "square";
   const cy = H * (story ? 0.44 : sq ? 0.43 : 0.45);
@@ -224,7 +255,7 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
     }
     // Palabra vertical pequeña
     ctx.save(); ctx.translate(110, y1 - size * 0.05); ctx.rotate(-Math.PI / 2); ctx.fillStyle = a; ctx.font = `900 ${Math.round(size * 0.3)}px ${D}`;
-    ctx.textAlign = "right"; ctx.fillText((o.titular?.split(" ")[0] || "NEW").toUpperCase().slice(0, 8), 0, 0); ctx.restore();
+    ctx.textAlign = "right"; ctx.fillText(corto(o.titular), 0, 0); ctx.restore();
     await producto(ctx, p, o.recorte, W / 2, cy + size * 0.2, W * 0.86, H * (sq ? 0.42 : 0.36), -0.08);
     flecha(ctx, W * 0.1, H * (story ? 0.15 : 0.12), W * 0.32, cy - H * 0.06, 60, a);
     flecha(ctx, W * 0.86, H * (story ? 0.17 : 0.14), W * 0.68, cy - H * 0.05, -70, "#fff");
@@ -251,8 +282,9 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
     ctx.fillStyle = acc; ctx.beginPath();
     for (let i = 0; i < 28; i++) { const ang = (i / 28) * Math.PI * 2, rad = i % 2 ? 132 : 150; ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad); }
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = claro(acc) ? "#111" : "#fff"; ctx.textAlign = "center"; ctx.font = `900 ${off ? 64 : 44}px ${D}`;
-    ctx.fillText(off ? `-${off}%` : (o.titular || "NUEVO").toUpperCase().slice(0, 8), 0, off ? 20 : 14); ctx.restore();
+    ctx.fillStyle = claro(acc) ? "#111" : "#fff";
+    textoEnCirculo(ctx, off ? `-${off}%` : (o.titular || "NUEVO").toUpperCase(), 132, D, off ? 64 : 52); ctx.restore();
+    if (off && tit) cinta(ctx, tit, W / 2, H * (story ? 0.17 : 0.14), acc, claro(acc) ? "#111" : "#fff", D, -0.04);
     ctx.fillStyle = tc; ctx.font = `800 34px ${T}`; ctx.textAlign = "left"; ctx.letterSpacing = "4px";
     ctx.fillText(p.nombre.toUpperCase().slice(0, 30), 70, H * (story ? 0.12 : 0.09)); ctx.letterSpacing = "0px";
     pie(ctx, p, A, W, H, o.formato, { fg: tc, mut: tc === "#fff" ? "rgba(255,255,255,.7)" : "#555", pill: tc, pillTxt: a, precio: tc });
@@ -266,7 +298,7 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
     ctx.fillText(word, 70, H * (story ? 0.2 : 0.17));
     ctx.fillStyle = "#555"; ctx.font = `600 32px ${T}`; ctx.fillText(p.nombre.slice(0, 36), 74, H * (story ? 0.2 : 0.17) + 56);
     await producto(ctx, p, o.recorte, W * 0.52, cy + H * 0.03, W * 0.92, H * 0.4, -0.26, "larga");
-    if (off) cinta(ctx, etiqueta, W - 230, H * (story ? 0.27 : 0.24), acc, claro(acc) ? "#111" : "#fff", D, 0.08);
+    if (off || tit) cinta(ctx, etiqueta, W - 230, H * (story ? 0.27 : 0.24), acc, claro(acc) ? "#111" : "#fff", D, 0.08);
     const tc = claro(a) ? "#111" : "#fff";
     pie(ctx, p, A, W, H, o.formato, { fg: tc, mut: tc === "#fff" ? "rgba(255,255,255,.75)" : "#444", pill: "#1fa855", pillTxt: "#fff", precio: tc });
   }
@@ -274,8 +306,10 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
   else if (o.diseno === "editorial") {
     ctx.fillStyle = b; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = a; ctx.lineWidth = 3; ctx.strokeRect(36, 36, W - 72, H - 72);
-    ctx.fillStyle = a; ctx.textAlign = "center"; ctx.font = `700 26px ${T}`; ctx.letterSpacing = "10px";
-    ctx.fillText(`${(p.marca || A.nombre || "").toUpperCase()} · ${(o.titular || "COLECCIÓN").toUpperCase()}`, W / 2 + 5, story ? 150 : 110); ctx.letterSpacing = "0px";
+    ctx.fillStyle = a; ctx.textAlign = "center"; ctx.letterSpacing = "8px";
+    const arriba = `${(p.marca || A.nombre || "").toUpperCase()} · ${(o.titular || "COLECCIÓN").toUpperCase()}`;
+    let fsz = 30; do { ctx.font = `800 ${fsz}px ${T}`; fsz -= 1; } while (ctx.measureText(arriba).width > W - 160 && fsz > 16);
+    ctx.fillText(arriba, W / 2 + 4, story ? 150 : 110); ctx.letterSpacing = "0px";
     ctx.beginPath(); ctx.arc(W / 2, cy, Math.min(W * 0.36, H * 0.24), 0, Math.PI * 2); ctx.fillStyle = shade(b, -14); ctx.fill();
     ctx.strokeStyle = a; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W / 2, cy, Math.min(W * 0.4, H * 0.27), 0, Math.PI * 2); ctx.stroke();
     const nombre = p.nombre.length > 22 ? p.nombre.slice(0, 22) + "…" : p.nombre;
@@ -303,7 +337,7 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
     ctx.save(); ctx.shadowColor = a; ctx.shadowBlur = 40; ctx.fillStyle = "#fff"; ctx.textAlign = "center";
     ctx.font = `900 ${ajustar(ctx, word, W - 120, 240, "900", D)}px ${D}`; ctx.fillText(word, W / 2, H * (story ? 0.2 : 0.17)); ctx.restore();
     await producto(ctx, p, o.recorte, W / 2, cy + H * 0.02, W * 0.85, H * 0.38, -0.12, "brillo", a);
-    if (off) cinta(ctx, etiqueta, W / 2, H * (story ? 0.07 : 0.05), acc, claro(acc) ? "#111" : "#fff", D, 0);
+    if (off || tit) cinta(ctx, etiqueta, W / 2, H * (story ? 0.07 : 0.05), acc, claro(acc) ? "#111" : "#fff", D, 0);
     pie(ctx, p, A, W, H, o.formato, { fg: "#fff", mut: "rgba(255,255,255,.65)", pill: "#1fa855", pillTxt: "#fff", precio: "#fff" });
   }
 }
