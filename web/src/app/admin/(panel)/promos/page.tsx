@@ -4,7 +4,7 @@ import { Copy, Dices, Download, Loader2, Scissors, Search, Sparkles, Trash2, Wan
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, useAdmin } from "@/components/admin/AdminData";
-import { Btn, Card, Field, inputCls, Page, Pill, Segmented } from "@/components/admin/ui";
+import { Btn, Card, Field, inputCls, Page, Pill, Segmented, Switch } from "@/components/admin/ui";
 import { ESTILOS } from "@/lib/estilos";
 import { money } from "@/lib/format";
 import { aplicarPrecios } from "@/lib/pricing";
@@ -48,6 +48,8 @@ export default function Promos() {
   const [items, setItems] = useState<AiItem[]>([]);
   const [fondo, setFondo] = useState<string | null>(null);
   const [titular, setTitular] = useState("");
+  const [verPromo, setVerPromo] = useState(true);
+  const [verPrecio, setVerPrecio] = useState(true);
   const [tema, setTema] = useState<"light" | "dark">("light");
   const [caption, setCaption] = useState("");
   const [capBusy, setCapBusy] = useState(false);
@@ -63,7 +65,16 @@ export default function Promos() {
   const esTenis = catSel === "tenis";
   const cat = catalogos.find((c) => c.id === catSel);
   // El WhatsApp de la promo es el del catálogo
-  const Ac = useMemo(() => (A && cat?.whatsapp ? { ...A, whatsapp: cat.whatsapp, whatsappVisible: cat.whatsappVisible || cat.whatsapp } : A), [A, cat]);
+  // En el afiche va el dominio de tu tienda (ej. mitienda.com) en vez del celular
+  const dominio = useMemo(() => {
+    const s = A?.sitio || (typeof location !== "undefined" ? location.origin : "");
+    try { return new URL(s).host.replace(/^www\./, ""); } catch { return ""; }
+  }, [A?.sitio]);
+  const Ac = useMemo(() => {
+    if (!A) return A;
+    const base = cat?.whatsapp ? { ...A, whatsapp: cat.whatsapp, whatsappVisible: cat.whatsappVisible || cat.whatsapp } : A;
+    return { ...base, dominio: dominio || undefined };
+  }, [A, cat, dominio, esTenis]);
   const list = useMemo(() => {
     const w = q.toLowerCase().split(/\s+/).filter(Boolean);
     // tenis: solo lo que tu cliente puede ver (tiendas prendidas y productos no ocultos)
@@ -74,7 +85,9 @@ export default function Promos() {
   }, [q, productos, otros, esTenis, A]);
   // si apagas la tienda del producto elegido, se suelta
   useEffect(() => { if (sel && esTenis && !list.some((p) => p.id === sel.id) && !q) setSel(null); }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pv = useMemo(() => (sel && A ? (esTenis ? aplicarPrecios({ ...sel, url: "" }, A) : sel) : null), [sel, A, esTenis]);
+  const pv0 = useMemo(() => (sel && A ? (esTenis ? aplicarPrecios({ ...sel, url: "" }, A) : sel) : null), [sel, A, esTenis]);
+  // "Mostrar promo" apagado: solo el precio final, sin precio tachado ni % de descuento
+  const pv = useMemo(() => (pv0 && !verPromo ? { ...pv0, precioAntes: null, tallas: pv0.tallas.map((t) => ({ ...t, precioAntes: null })) } : pv0), [pv0, verPromo]);
 
   useEffect(() => {
     if (!sel) return;
@@ -86,9 +99,9 @@ export default function Promos() {
   useEffect(() => { setRecorte(sel ? recortes.get(sel.imagenes[foto]) || null : null); }, [sel, foto]);
   useEffect(() => {
     if (!pv || !Ac || !cv.current) return;
-    if (modo === "diseno") drawDiseno(cv.current, { ...pv, imagenes: [pv.imagenes[foto] || pv.imagenes[0], ...pv.imagenes] }, Ac, { formato: fmt, diseno, paleta: paletaActual, recorte, titular, semilla });
+    if (modo === "diseno") drawDiseno(cv.current, { ...pv, imagenes: [pv.imagenes[foto] || pv.imagenes[0], ...pv.imagenes] }, Ac, { formato: fmt, diseno, paleta: paletaActual, recorte, titular, semilla, sinPrecio: !verPrecio });
     else drawPromo(cv.current, pv, Ac, { formato: fmt, tema, fondoIA: fondo || undefined, titular });
-  }, [pv, Ac, fmt, tema, fondo, titular, modo, diseno, paletaActual, recorte, semilla, foto]);
+  }, [pv, Ac, fmt, tema, fondo, titular, modo, diseno, paletaActual, recorte, semilla, foto, verPrecio]);
   const quitar = async () => {
     if (!sel) return;
     const src = sel.imagenes[foto];
@@ -282,10 +295,22 @@ export default function Promos() {
               </AnimatePresence>
             </div>
             <div className="mt-3 grid gap-3">
+              {modo === "diseno" && (
+                <label className="flex items-center justify-between gap-2 rounded-xl bg-neutral-50 px-3 py-2.5 text-sm">
+                  <span><b>Mostrar precio</b><small className="block text-neutral-500">Apágalo para un afiche solo con el producto, tallas y tu dominio</small></span>
+                  <Switch on={verPrecio} onChange={setVerPrecio} />
+                </label>
+              )}
+              {pv0?.precioAntes && verPrecio ? (
+                <label className="flex items-center justify-between gap-2 rounded-xl bg-neutral-50 px-3 py-2.5 text-sm">
+                  <span><b>Mostrar promo en el precio</b><small className="block text-neutral-500">Precio antes {money(pv0.precioAntes)} tachado y % de descuento</small></span>
+                  <Switch on={verPromo} onChange={setVerPromo} />
+                </label>
+              ) : null}
               <Field label="Titular"><select className={inputCls} value={titular} onChange={(e) => setTitular(e.target.value)}>{TITULARES.map((t) => <option key={t} value={t}>{t || "Sin titular"}</option>)}</select></Field>
               {modo === "clasico" && !fondo && <Segmented id="tema" value={tema} onChange={setTema} options={[["light", "Claro"], ["dark", "Oscuro"]]} />}
               <Btn onClick={() => cv.current && downloadCanvas(cv.current, `${sel.id}-${fmt}-${modo === "diseno" ? diseno : fondo ? "ia" : "tarjeta"}.jpg`)}><Download size={16} />Descargar imagen</Btn>
-              <p className="text-xs text-neutral-500">Precio y tallas salen de tu catálogo ({pv ? money(pv.precio) : ""}), nunca los inventa la IA.</p>
+              <p className="text-xs text-neutral-500">{dominio ? `Abajo dice “Compra en ${dominio}”. ` : ""}Precio y tallas salen de tu catálogo ({pv ? money(pv.precio) : ""}), nunca los inventa la IA.</p>
             </div>
           </Card>
         )}

@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/guard";
 import { ajustesPanel, getAjustes, saveAjustes } from "@/lib/store";
+import { urlSitio } from "@/lib/sitio";
 import { limpiarPoliticas } from "@/lib/politicas";
 import type { Ajustes } from "@/lib/types";
 import { limpiarPortada } from "@/lib/portada";
@@ -20,7 +21,7 @@ const EDITABLE: (keyof Ajustes)[] = ["nombre", "eslogan", "heroTitulo", "whatsap
 
 export async function GET() {
   const deny = await requireAdmin(); if (deny) return deny;
-  return Response.json(ajustesPanel(await getAjustes()));
+  return Response.json({ ...ajustesPanel(await getAjustes()), sitio: await urlSitio() });
 }
 
 export async function POST(req: Request) {
@@ -53,5 +54,5 @@ export async function POST(req: Request) {
     if (w.length === 10) w = "57" + w;
     patch.whatsapp = w;
   }
-  return Response.json(ajustesPanel(await saveAjustes(patch as Partial<Ajustes>)));
+  return Response.json({ ...ajustesPanel(await saveAjustes(patch as Partial<Ajustes>)), sitio: await urlSitio() });
 }

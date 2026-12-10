@@ -5,7 +5,7 @@ import type { Ajustes, ProductoPrivado } from "@/lib/types";
 
 export type CatalogoMio = { id: string; nombre: string; tipo: "tenis" | "manual"; icono: string; activo: boolean; logo: string; whatsappVisible: string };
 export type Yo = { uid: string; master: boolean; nombre: string; usuario: string; catalogos: CatalogoMio[]; tienda: { nombre: string; logo: string; whatsappVisible: string; instagram: string } };
-export type AjustesPanel = Ajustes & { openaiConfigurada: boolean; openaiDesdeEnv: boolean; openaiKeyFinal: string };
+export type AjustesPanel = Ajustes & { openaiConfigurada: boolean; openaiDesdeEnv: boolean; openaiKeyFinal: string; sitio?: string };
 
 type Data = {
   /** quién está conectado (null mientras carga) */

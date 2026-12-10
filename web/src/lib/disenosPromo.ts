@@ -23,6 +23,8 @@ export type OpcionesDiseno = {
   formato: Formato; diseno: Diseno; paleta: Paleta;
   recorte?: string | null;   // PNG sin fondo (si no hay, se usa la foto original en una tarjeta)
   titular?: string; semilla?: number;
+  /** sin precio (ni % de descuento): para que el cliente comparta el producto */
+  sinPrecio?: boolean;
 };
 
 const fuentes = () => ({
@@ -186,17 +188,21 @@ function chipsTallas(ctx: CanvasRenderingContext2D, tallas: string[], W: number,
 }
 
 /** Precio + tallas + WhatsApp abajo (común a todos los diseños). Devuelve dónde empieza el pie (para poner texto encima). */
-function pie(ctx: CanvasRenderingContext2D, p: Producto, A: AjustesPublicos, W: number, H: number, f: Formato, c: { fg: string; mut: string; pill: string; pillTxt: string; precio: string }) {
+function pie(ctx: CanvasRenderingContext2D, p: Producto, A: AjustesPublicos, W: number, H: number, f: Formato, c: { fg: string; mut: string; pill: string; pillTxt: string; precio: string }, sinPrecio = false) {
   const { D, T } = fuentes();
   const M = 70, alto = f === "story" ? 150 : 100;
   const fy = H - alto - (f === "story" ? 40 : 10);
-  // WhatsApp
-  ctx.fillStyle = c.pill; rr(ctx, M, fy, W - 2 * M, 92, 46); ctx.fill();
-  ctx.fillStyle = c.pillTxt; ctx.font = `800 38px ${T}`; ctx.textAlign = "center";
-  ctx.fillText(`Pide por WhatsApp · ${A.whatsappVisible || A.whatsapp}`, W / 2, fy + 60);
+  // Botón de abajo: el dominio de la tienda (o el WhatsApp). Con dominio no va en verde de WhatsApp.
+  const verde = A.dominio && c.pill === "#1fa855";
+  ctx.fillStyle = verde ? (c.precio === "#fff" ? "#fff" : "#151515") : c.pill; rr(ctx, M, fy, W - 2 * M, 92, 46); ctx.fill();
+  ctx.fillStyle = verde ? (c.precio === "#fff" ? "#151515" : "#fff") : c.pillTxt; ctx.font = `800 38px ${T}`; ctx.textAlign = "center";
+  const cta = A.dominio ? `Compra en ${A.dominio}` : `Pide por WhatsApp · ${A.whatsappVisible || A.whatsapp}`;
+  let cs = 38; do { ctx.font = `800 ${cs}px ${T}`; cs -= 2; } while (ctx.measureText(cta).width > W - 2 * M - 60 && cs > 22);
+  ctx.fillText(cta, W / 2, fy + 60);
   // Tallas: en su propia franja, entre el precio y el botón de WhatsApp
   const tallas = inStock(p).map((t) => t.talla);
   const arriba = tallas.length && f !== "square" ? chipsTallas(ctx, tallas, W, M, fy - 22, f === "story" ? 2 : 1) : fy;
+  if (sinPrecio) { ctx.textAlign = "left"; return arriba - 30; }
   // Precio
   const py = arriba - (f === "square" ? 34 : 26);
   ctx.textAlign = "left"; ctx.fillStyle = c.precio; ctx.font = `900 ${f === "square" ? 70 : 84}px ${D}`;
@@ -219,7 +225,7 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
   const { D, T } = fuentes();
   const r = azar(o.semilla || 7);
   const { a, b, acc } = o.paleta;
-  const off = pct(p);
+  const off = o.sinPrecio ? 0 : pct(p);
   const etiqueta = off ? `-${off}% OFF` : (o.titular || "NUEVO").toUpperCase();
   const tit = (o.titular || "").toUpperCase();
   const word = palabra(p);
@@ -260,7 +266,7 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
     flecha(ctx, W * 0.1, H * (story ? 0.15 : 0.12), W * 0.32, cy - H * 0.06, 60, a);
     flecha(ctx, W * 0.86, H * (story ? 0.17 : 0.14), W * 0.68, cy - H * 0.05, -70, "#fff");
     cinta(ctx, etiqueta, W / 2, H * (story ? 0.11 : 0.08), a, "#fff", D);
-    const topPie = pie(ctx, p, A, W, H, o.formato, { fg: "#111", mut: "#666", pill: "#1fa855", pillTxt: "#fff", precio: a });
+    const topPie = pie(ctx, p, A, W, H, o.formato, { fg: "#111", mut: "#666", pill: "#1fa855", pillTxt: "#fff", precio: a }, o.sinPrecio);
     ctx.fillStyle = "#222"; ctx.font = `700 28px ${T}`; ctx.fillText(p.nombre.slice(0, 34), 70, topPie - 14);
     if (story) marcaTienda("#555", H - 22);
   }
@@ -287,7 +293,7 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
     if (off && tit) cinta(ctx, tit, W / 2, H * (story ? 0.17 : 0.14), acc, claro(acc) ? "#111" : "#fff", D, -0.04);
     ctx.fillStyle = tc; ctx.font = `800 34px ${T}`; ctx.textAlign = "left"; ctx.letterSpacing = "4px";
     ctx.fillText(p.nombre.toUpperCase().slice(0, 30), 70, H * (story ? 0.12 : 0.09)); ctx.letterSpacing = "0px";
-    pie(ctx, p, A, W, H, o.formato, { fg: tc, mut: tc === "#fff" ? "rgba(255,255,255,.7)" : "#555", pill: tc, pillTxt: a, precio: tc });
+    pie(ctx, p, A, W, H, o.formato, { fg: tc, mut: tc === "#fff" ? "rgba(255,255,255,.7)" : "#555", pill: tc, pillTxt: a, precio: tc }, o.sinPrecio);
   }
 
   else if (o.diseno === "diagonal") {
@@ -300,7 +306,7 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
     await producto(ctx, p, o.recorte, W * 0.52, cy + H * 0.03, W * 0.92, H * 0.4, -0.26, "larga");
     if (off || tit) cinta(ctx, etiqueta, W - 230, H * (story ? 0.27 : 0.24), acc, claro(acc) ? "#111" : "#fff", D, 0.08);
     const tc = claro(a) ? "#111" : "#fff";
-    pie(ctx, p, A, W, H, o.formato, { fg: tc, mut: tc === "#fff" ? "rgba(255,255,255,.75)" : "#444", pill: "#1fa855", pillTxt: "#fff", precio: tc });
+    pie(ctx, p, A, W, H, o.formato, { fg: tc, mut: tc === "#fff" ? "rgba(255,255,255,.75)" : "#444", pill: "#1fa855", pillTxt: "#fff", precio: tc }, o.sinPrecio);
   }
 
   else if (o.diseno === "editorial") {
@@ -321,7 +327,7 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
       ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(0, 0, 100, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = claro(acc) ? "#111" : "#fff"; ctx.textAlign = "center"; ctx.font = `900 54px ${D}`; ctx.fillText(`-${off}%`, 0, 18); ctx.restore();
     }
-    pie(ctx, p, A, W, H, o.formato, { fg: "#1a1a1a", mut: "#777", pill: a, pillTxt: claro(a) ? "#111" : "#fff", precio: "#1a1a1a" });
+    pie(ctx, p, A, W, H, o.formato, { fg: "#1a1a1a", mut: "#777", pill: a, pillTxt: claro(a) ? "#111" : "#fff", precio: "#1a1a1a" }, o.sinPrecio);
   }
 
   else { // neon
@@ -338,6 +344,6 @@ export async function drawDiseno(cv: HTMLCanvasElement, p: Producto, A: AjustesP
     ctx.font = `900 ${ajustar(ctx, word, W - 120, 240, "900", D)}px ${D}`; ctx.fillText(word, W / 2, H * (story ? 0.2 : 0.17)); ctx.restore();
     await producto(ctx, p, o.recorte, W / 2, cy + H * 0.02, W * 0.85, H * 0.38, -0.12, "brillo", a);
     if (off || tit) cinta(ctx, etiqueta, W / 2, H * (story ? 0.07 : 0.05), acc, claro(acc) ? "#111" : "#fff", D, 0);
-    pie(ctx, p, A, W, H, o.formato, { fg: "#fff", mut: "rgba(255,255,255,.65)", pill: "#1fa855", pillTxt: "#fff", precio: "#fff" });
+    pie(ctx, p, A, W, H, o.formato, { fg: "#fff", mut: "rgba(255,255,255,.65)", pill: "#1fa855", pillTxt: "#fff", precio: "#fff" }, o.sinPrecio);
   }
 }

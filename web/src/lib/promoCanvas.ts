@@ -128,7 +128,9 @@ export async function drawPromo(cv: HTMLCanvasElement, p: Producto, A: AjustesPu
   const fy = H - (o.formato === "story" ? 170 : 110);
   ctx.fillStyle = "#1fa855"; rr(ctx, M, fy, W - 2 * M, 98, 49); ctx.fill();
   ctx.fillStyle = "#fff"; ctx.font = `800 40px ${T}`; ctx.textAlign = "center";
-  ctx.fillText(`Pide por WhatsApp  ${A.whatsappVisible || A.whatsapp}`, W / 2, fy + 63);
+  const cta = A.dominio ? `Compra en ${A.dominio}` : `Pide por WhatsApp  ${A.whatsappVisible || A.whatsapp}`;
+  let cs = 40; do { ctx.font = `800 ${cs}px ${T}`; cs -= 2; } while (ctx.measureText(cta).width > W - 2 * M - 60 && cs > 22);
+  ctx.fillText(cta, W / 2, fy + 63);
   if (A.instagram && o.formato === "story") {
     ctx.fillStyle = MUT; ctx.font = `600 30px ${T}`; ctx.fillText("@" + A.instagram.replace(/^@/, ""), W / 2, fy - 30);
   }

@@ -36,6 +36,8 @@ export type ProductoPrivado = Producto & { url: string; fuente?: Fuente };
 export type Beneficio = { icono: string; titulo: string; texto: string };
 
 export type AjustesPublicos = {
+  /** solo para afiches: dominio de la tienda que se muestra en vez del WhatsApp (ej. mitienda.com) */
+  dominio?: string;
   nombre: string;
   eslogan: string;
   heroTitulo: string;
