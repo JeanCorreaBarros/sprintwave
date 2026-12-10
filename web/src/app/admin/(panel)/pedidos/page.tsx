@@ -19,6 +19,8 @@ type Pedido = {
   items: { id: string; nombre: string; talla: string; qty: number; precio: number; imagen: string }[];
   cliente: { nombre: string; celular?: string; ciudad: string; direccion: string; nota: string };
   mensajes?: Mensaje[]; leidoTienda?: number; notificaciones?: number; catalogo?: string;
+  /** premio de la ruleta usado en este pedido */
+  premio?: { texto: string; tipo: string; descuento: number };
 };
 type Mensaje = { de: "tienda" | "cliente"; texto: string; fecha: string };
 const sinLeer = (p: Pedido) => (p.mensajes || []).slice(p.leidoTienda || 0).filter((m) => m.de === "cliente").length;
@@ -202,7 +204,7 @@ export default function Pedidos() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {p.items.slice(0, 3).map((i, k) => <img key={k} src={i.imagen} alt="" className="size-11 rounded-xl border-2 border-white object-cover" />)}
                     </div>
-                    <div className="min-w-0"><b className="font-mono">#{p.id}</b>{sinLeer(p) > 0 && <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 align-middle text-[11px] font-bold text-white"><MessageCircle size={11} />{sinLeer(p)}</span>} <span className="text-sm text-neutral-500">· {new Date(p.fecha).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}</span>
+                    <div className="min-w-0"><b className="font-mono">#{p.id}</b>{sinLeer(p) > 0 && <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 align-middle text-[11px] font-bold text-white"><MessageCircle size={11} />{sinLeer(p)}</span>}{p.premio && <span title={p.premio.descuento ? `Descuento de la ruleta: ${money(p.premio.descuento)}` : "Domicilio gratis (ruleta)"} className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-bold text-amber-800">🎁 {p.premio.texto}</span>} <span className="text-sm text-neutral-500">· {new Date(p.fecha).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}</span>
                       <p className="truncate text-sm">{cats.length > 1 && <span title={catDe(p)?.nombre}>{catDe(p)?.icono || "🛍️"} </span>}{p.cliente.nombre || "Cliente sin nombre"}{p.cliente.ciudad ? ` · ${p.cliente.ciudad}` : ""}</p></div>
                     <p className="truncate text-sm text-neutral-600">{p.pares} {(p.catalogo || "tenis") === "tenis" ? `par${p.pares > 1 ? "es" : ""}` : `und.`} · {p.items.map((i) => `${i.nombre} T${i.talla}`).join(", ")}</p>
                     <b>{money(p.total)}</b>

@@ -23,7 +23,7 @@ const cargar = (otra = false) => { if (!cache || otra) cache = fetch("/api/admin
 const CLAVE = (id: string) => `msj-enviados-${id}`;
 
 /** En cada pedido: los mensajes en orden, listos para copiar o abrir en el WhatsApp del cliente */
-export function MensajesPedido({ p, master }: { p: { id: string; total: number; pares: number; items?: { id: string }[]; cliente: { nombre?: string; celular?: string; ciudad?: string; direccion?: string } }; master: boolean }) {
+export function MensajesPedido({ p, master }: { p: { id: string; total: number; pares: number; items?: { id: string }[]; premio?: { tipo: string }; cliente: { nombre?: string; celular?: string; ciudad?: string; direccion?: string } }; master: boolean }) {
   const { toast } = useAdmin();
   const [r, setR] = useState<Resp | null>(null);
   const [enviados, setEnviados] = useState<string[]>([]);
@@ -37,7 +37,7 @@ export function MensajesPedido({ p, master }: { p: { id: string; total: number; 
   const calc = r?.datos.domicilios ? calcularDomicilio(r.datos.domicilios, p.cliente, p.pares, r.datos.gratisDesde) : undefined;
   // todos los productos del pedido traen domicilio gratis (1.1)
   const todoGratis = !!p.items?.length && p.items.every((i) => r.datos.domiGratis?.includes(i.id));
-  const dom = calc && todoGratis ? { ...calc, valor: 0, gratis: true } : calc;
+  const dom = calc && (todoGratis || p.premio?.tipo === "envio") ? { ...calc, valor: 0, gratis: true } : calc;
   const texto = (m: PlantillaMensaje) => llenarMensaje(conDomicilio(m), { ...r.datos, cliente: p.cliente.nombre || "", pedido: p.id, total: p.total, domicilio: dom });
   const marcar = (id: string) => {
     const l = [...new Set([...enviados, id])]; setEnviados(l);

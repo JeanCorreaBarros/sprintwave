@@ -12,12 +12,13 @@ import { limpiarTemporada } from "@/lib/temporada";
 import { limpiarDomicilios } from "@/lib/domicilios";
 import { limpiarSeo } from "@/lib/seo";
 import { OPCIONES_AUTO } from "@/lib/autoScan";
+import { limpiarRuleta } from "@/lib/ruleta";
 
 export const dynamic = "force-dynamic";
 
 const EDITABLE: (keyof Ajustes)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible", "instagram", "redes", "logoTam", "politicas", "mostrarStock", "envioGratisDesde",
   "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "urlTienda", "urlTienda2", "fuente1Activa", "fuente2Activa", "descuentoMayorista2", "descuentoMayorista",
-  "minimoMayorista", "reglasPrecio", "preciosProducto", "politicaPromo", "redondeo", "costoEnvio", "cobroEnvio", "openaiKey", "openaiModeloImagen", "openaiModeloTexto", "portada", "autoEscaneo", "guiaTalla", "generos", "mascota", "seo", "temporada", "domicilios"];
+  "minimoMayorista", "reglasPrecio", "preciosProducto", "politicaPromo", "redondeo", "costoEnvio", "cobroEnvio", "openaiKey", "openaiModeloImagen", "openaiModeloTexto", "portada", "autoEscaneo", "guiaTalla", "generos", "mascota", "seo", "temporada", "domicilios", "ruleta"];
 
 export async function GET() {
   const deny = await requireAdmin(); if (deny) return deny;
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
   if ("mascota" in patch) patch.mascota = limpiarMascota(patch.mascota);
   if ("temporada" in patch) patch.temporada = limpiarTemporada(patch.temporada);
   if ("domicilios" in patch) patch.domicilios = limpiarDomicilios(patch.domicilios);
+  if ("ruleta" in patch) patch.ruleta = limpiarRuleta(patch.ruleta);
   if ("redes" in patch) patch.redes = limpiarRedes(patch.redes);
   // Instagram se guarda como usuario (sale como @usuario en recibos y promos), aunque peguen el link
   if (typeof patch.instagram === "string") patch.instagram = patch.instagram.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0].replace(/[^\w.]/g, "").slice(0, 30);

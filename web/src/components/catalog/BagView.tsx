@@ -20,6 +20,9 @@ import { ProductCard } from "./ProductCard";
 import { AlertaTalla } from "./AlertaTalla";
 import { CiudadPicker } from "./CiudadPicker";
 import { ubicarme } from "@/lib/ubicacion";
+import { useRuleta } from "@/lib/ruletaCliente";
+import { descuentoPremio } from "@/lib/ruleta";
+import { detallePremio } from "./Ruleta";
 
 /** Número que "corre" hasta el valor nuevo */
 export function Ticker({ value, className }: { value: number; className?: string }) {
@@ -52,6 +55,15 @@ export function BagView() {
   const n = lines.reduce((a, l) => a + l.qty, 0);
   const total = lines.reduce((a, l) => a + l.precio * l.qty, 0);
   const before = lines.reduce((a, l) => a + (l.antes || l.precio) * l.qty, 0);
+  // Premio de la ruleta: aquí solo se muestra; el servidor lo valida y calcula el descuento real al crear el pedido
+  const premio = useRuleta((s) => s.premio);
+  const ruletaOn = !!A.ruletaPublica?.activa;
+  const abrirRuleta = useRuleta((s) => s.abrir);
+  const puedeGirar = useRuleta((s) => s.listo && s.proximo === 0);
+  const subtotalOk = lines.filter((l) => l.ok).reduce((a, l) => a + l.precio * l.qty, 0);
+  const faltaMinimo = premio?.compraMinima ? Math.max(0, premio.compraMinima - subtotalOk) : 0;
+  const premioAplica = !!premio && !faltaMinimo && subtotalOk > 0;
+  const descuento = premioAplica && premio ? descuentoPremio(premio, subtotalOk) : 0;
 
   const upsell = useMemo(() => {
     const inBag = new Set(lines.map((l) => l.p.id));
@@ -124,10 +136,13 @@ export function BagView() {
     try {
       // 1) El servidor crea el pedido y recalcula precios/stock
       const r = await fetch("/api/pedidos", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ catalogo: catalogo.id, items: lines.filter((l) => l.ok).map((l) => ({ id: l.p.id, talla: l.talla, qty: l.qty })), cliente }) });
+        body: JSON.stringify({ catalogo: catalogo.id, items: lines.filter((l) => l.ok).map((l) => ({ id: l.p.id, talla: l.talla, qty: l.qty })), cliente, ...(premioAplica && premio ? { premio: premio.codigo } : {}) }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "No se pudo crear el pedido");
       const ped = j.pedido;
+      // el premio ya quedó usado en este pedido (o el servidor dijo que no servía): se quita del teléfono
+      if (ped.premio || j.avisoPremio) useRuleta.getState().setPremio(null);
+      if (j.avisoPremio) toast(j.avisoPremio);
       guardarMiPedido(ped.id, j.clave);
       if (pushPermiso() === "granted") activarNotificaciones(ped.id, j.clave, false).catch(() => {});
       // 2) Comprobante con fotos (imagen JPG)
@@ -143,12 +158,15 @@ export function BagView() {
       const url = `${location.origin}/pedido/${ped.id}`;
       const lista = ped.items.map((it: { nombre: string; talla: string; qty: number }) => `• ${it.nombre} — Talla ${it.talla}${it.qty > 1 ? ` x${it.qty}` : ""}`).join("\n");
       const cl = ped.cliente;
+      const pr = ped.premio as { texto: string; tipo: string; descuento: number } | undefined;
+      const gratisPorPares = !!A.envioGratisDesde && ped.pares >= A.envioGratisDesde;
+      const lineaPremio = pr ? `\n🎁 *Premio de la ruleta:* ${pr.texto}${pr.descuento ? ` (-${money(pr.descuento)})` : ""}${pr.tipo === "envio" && !gratisPorPares ? "\n🚚 *Domicilio GRATIS* (premio de la ruleta)" : ""}` : "";
       const msg = `¡Hola! 👋 Soy ${cl.nombre} y quiero hacer este pedido:
 
 🧾 *Pedido #${ped.id}*
 ${lista}
 
-${catalogo.tipo === "tenis" ? "👟" : catalogo.icono} ${uni(ped.pares)} · *Total ${money(ped.total)}*${A.envioGratisDesde && ped.pares >= A.envioGratisDesde ? `\n🚚 *Domicilio GRATIS* (${A.envioGratisDesde}+ ${catalogo.tipo === "tenis" ? "pares" : "artículos"})` : ""}
+${catalogo.tipo === "tenis" ? "👟" : catalogo.icono} ${uni(ped.pares)} · *Total ${money(ped.total)}*${A.envioGratisDesde && ped.pares >= A.envioGratisDesde ? `\n🚚 *Domicilio GRATIS* (${A.envioGratisDesde}+ ${catalogo.tipo === "tenis" ? "pares" : "artículos"})` : ""}${lineaPremio}
 
 Comprobante: ${url}
 
@@ -220,10 +238,24 @@ Comprobante: ${url}
           <motion.div layout className="mt-3 grid gap-2.5 rounded-2xl border border-line bg-card p-4">
             <div className="flex justify-between text-[13px] text-muted">
               <span>{uni(n)}</span>
-              <AnimatePresence>{before > total && <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}>Ahorras <b className="text-sale"><Ticker value={before - total} /></b></motion.span>}</AnimatePresence>
+              <AnimatePresence>{before - total + descuento > 0 && <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}>Ahorras <b className="text-sale"><Ticker value={before - total + descuento} /></b></motion.span>}</AnimatePresence>
             </div>
-            <div className="flex items-center justify-between text-[17px]"><span>Total</span><Ticker value={total} className="text-2xl font-extrabold" /></div>
-            <EnvioGratis n={n} todoGratis={lines.length > 0 && lines.every((l) => l.p.domicilioGratis)} />
+            <AnimatePresence>
+              {premio && (
+                <motion.div key="premio" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, height: 0 }}
+                  className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-[13px] ${premioAplica ? "bg-amber-50 text-amber-900" : "bg-soft text-muted"}`}>
+                  <span>🎁 <b>Premio ruleta: {premio.texto}</b><br /><small>{faltaMinimo ? `Agrega ${money(faltaMinimo)} más para usarlo` : detallePremio(premio)}</small></span>
+                  {premioAplica && (descuento ? <b className="whitespace-nowrap text-[15px]">-{money(descuento)}</b> : <b className="whitespace-nowrap">🚚 Gratis</b>)}
+                </motion.div>
+              )}
+            </AnimatePresence>
+            {!premio && ruletaOn && puedeGirar && (
+              <button onClick={() => abrirRuleta(true)} className="flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-100 to-orange-100 px-3 py-2.5 text-left text-[13px] font-semibold text-amber-900">
+                <span>🎡 Gira la ruleta y gana un descuento para este pedido</span><span className="rounded-lg bg-white/70 px-2 py-1 text-[12px]">Girar</span>
+              </button>
+            )}
+            <div className="flex items-center justify-between text-[17px]"><span>Total</span><Ticker value={total - descuento} className="text-2xl font-extrabold" /></div>
+            <EnvioGratis n={n} todoGratis={(lines.length > 0 && lines.every((l) => l.p.domicilioGratis)) || (premioAplica && premio?.tipo === "envio")} />
 
             <div ref={form} onFocusCapture={() => setEscribiendo(true)} className="rounded-xl bg-bg p-3.5">
               <div className="mb-2.5 flex items-center justify-between text-sm font-semibold">

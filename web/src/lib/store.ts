@@ -13,6 +13,7 @@ import { SEO_DEFAULT } from "./seo";
 import { POLITICAS_DEFAULT } from "./politicas";
 import { aplicarPrecios, PRECIOS_DEFAULT } from "./pricing";
 import { uno1Publicos } from "./uno1";
+import { ruletaPublica } from "./ruleta";
 
 /** Carpeta de datos: en Docker es /app/data (volumen); en desarrollo, ../data */
 export const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), "..", "data");
@@ -94,7 +95,7 @@ export function saveAjustes(patch: Partial<Ajustes>): Promise<Ajustes> {
 }
 /** Lo único de los ajustes que llega al navegador del cliente */
 export function ajustesPublicos(a: Ajustes): AjustesPublicos {
-  return Object.fromEntries(PUBLIC_KEYS.map((k) => [k, a[k]])) as AjustesPublicos;
+  return { ...Object.fromEntries(PUBLIC_KEYS.map((k) => [k, a[k]])), ruletaPublica: ruletaPublica(a.ruleta) } as AjustesPublicos;
 }
 /** Ajustes para el panel: la llave de OpenAI va enmascarada */
 export function ajustesPanel(a: Ajustes) {

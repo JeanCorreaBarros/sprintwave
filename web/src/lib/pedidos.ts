@@ -6,6 +6,8 @@ import path from "node:path";
 import { DATA_DIR } from "./store";
 import { getTienda } from "./catalogos";
 import { limpiarCliente, validarCliente, type Cliente } from "./cliente";
+import type { PremioPedido } from "./ruleta";
+import { liberarPremio, usarPremio } from "./ruletaServer";
 
 export const PEDIDOS_DIR = path.join(DATA_DIR, "pedidos");
 
@@ -19,6 +21,10 @@ export type Pedido = {
   pares: number;
   total: number;
   ahorro: number;
+  /** suma de los productos antes del premio de la ruleta (solo pedidos con premio) */
+  subtotal?: number;
+  /** premio de la ruleta validado por el servidor */
+  premio?: PremioPedido;
   cliente: Cliente;
   imagen: boolean;
   notaInterna?: string;
@@ -45,7 +51,7 @@ export const idValido = (id: string) => /^[A-Z2-9]{8}$/.test(id);
 
 
 /** Crea el pedido recalculando TODO en el servidor (nunca se confía en precios del navegador) */
-export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string>; catalogo?: string }) {
+export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string>; catalogo?: string; premio?: string }, dispositivo = ""): Promise<{ pedido: Pedido; avisoPremio?: string }> {
   const raw = Array.isArray(input.items) ? input.items.slice(0, 30) : [];
   if (!raw.length) throw new Error("El pedido está vacío");
   const cliente = limpiarCliente(input.cliente || {});
@@ -78,9 +84,27 @@ export async function crearPedido(input: { items?: { id: string; talla: string; 
     imagen: false,
     catalogo,
   };
-  await fs.mkdir(PEDIDOS_DIR, { recursive: true });
-  await escribirSeguro(path.join(PEDIDOS_DIR, pedido.id + ".json"), JSON.stringify(pedido, null, 2));
-  return pedido;
+  // Premio de la ruleta: el servidor lo valida (firma, registro, vencimiento, un solo uso) y calcula el descuento él mismo
+  let avisoPremio: string | undefined;
+  // del navegador solo se toma el CÓDIGO; tipo, valor y descuento salen del registro del servidor
+  if (typeof input.premio === "string" && input.premio) {
+    const r = await usarPremio(input.premio, pedido.total, pedido.id, dispositivo);
+    if ("error" in r) avisoPremio = r.error;
+    else {
+      pedido.subtotal = pedido.total;
+      pedido.premio = r.premio;
+      pedido.total -= r.premio.descuento;
+      pedido.ahorro += r.premio.descuento;
+    }
+  }
+  try {
+    await fs.mkdir(PEDIDOS_DIR, { recursive: true });
+    await escribirSeguro(path.join(PEDIDOS_DIR, pedido.id + ".json"), JSON.stringify(pedido, null, 2));
+  } catch (e) {
+    if (pedido.premio) await liberarPremio(pedido.premio.codigo, pedido.id).catch(() => {});
+    throw e;
+  }
+  return { pedido, avisoPremio };
 }
 
 export async function getPedido(id: string): Promise<Pedido | null> {
@@ -120,5 +144,5 @@ export function tokenValido(id: string, tok: unknown) {
 export function vistaCliente(p: Pedido) {
   const mensajes = p.mensajes || [];
   const nuevos = mensajes.slice(p.leidoCliente || 0).filter((m) => m.de === "tienda").length;
-  return { id: p.id, estado: p.estado, fecha: p.fecha, total: p.total, pares: p.pares, mensajes, nuevos, notificaciones: (p.push || []).length > 0 };
+  return { id: p.id, estado: p.estado, fecha: p.fecha, total: p.total, pares: p.pares, premio: p.premio ? { texto: p.premio.texto, tipo: p.premio.tipo, descuento: p.premio.descuento } : null, mensajes, nuevos, notificaciones: (p.push || []).length > 0 };
 }

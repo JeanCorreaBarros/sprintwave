@@ -19,6 +19,7 @@ import { HomeView, ShopView, SizesView, type ShopFilters } from "./views";
 import { Mascota } from "./Mascota";
 import { HomeModa } from "./HomeModa";
 import { SelectorCatalogos } from "./SelectorCatalogos";
+import { Ruleta } from "./Ruleta";
 
 const HASH: Record<View, string> = { home: "", shop: "#tienda", sizes: "#tallas", bag: "#pedido" };
 const fromHash = (h: string): View => (Object.entries(HASH).find(([, v]) => v && v === h)?.[0] as View) || "home";
@@ -154,6 +155,7 @@ export function CatalogApp({ productos, ajustes: A, catalogo, catalogos, initial
         <EfectosTemporada v={temporada} />
         <BagBar hidden={view === "bag" || !!added} />
         <Mascota key={pid || view} vista={pid ? `p:${pid}` : view} oculto={(view === "bag" && !pid) || !!quick || !!added} producto={pid ? byId[pid] : undefined} />
+        <Ruleta oculto={!!pid || !!quick || !!added || view === "bag"} />
         <ProductSheet p={pid ? byId[pid] : null} onClose={closeProduct} />
         <QuickAdd p={quick ? byId[quick] : null} onClose={() => setQuick(null)} />
         <AddedDrawer item={added} onClose={() => setAdded(null)} />

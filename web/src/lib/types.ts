@@ -65,6 +65,8 @@ export type AjustesPublicos = {
   seo: import("./seo").Seo;
   /** festividad (Navidad, Halloween…) y sus animaciones */
   temporada?: import("./temporada").Temporada;
+  /** ruleta de premios: solo textos y colores (los pesos nunca salen del servidor) */
+  ruletaPublica?: import("./ruleta").RuletaPublica;
 };
 
 /** Ayuda para elegir la talla: animación, banner en el inicio y alerta antes de enviar el pedido */
@@ -105,6 +107,8 @@ export type Ajustes = AjustesPublicos & ConfigPrecios & {
   uno1Activo?: boolean;
   /** género elegido a mano por producto (si no, se calcula solo) */
   generos: Record<string, Genero>;
+  /** ruleta de premios (privado: incluye los pesos de cada premio) */
+  ruleta?: import("./ruleta").ConfigRuleta;
 };
 
 export type ResumenEscaneo = { total: number; conStock: number; enPromo: number; fotosBorradas: number; fecha: string };

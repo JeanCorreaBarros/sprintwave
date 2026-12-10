@@ -17,7 +17,7 @@ const leer = (k: string): Partial<Prefs> => {
 };
 
 /** Recibo tipo tirilla: tenis con el logo de la tienda; los demás catálogos con su logo y la tienda de marca de agua */
-export function FacturaModal({ pedido, onClose }: { pedido: (DatosFactura & { catalogo?: string }) | null; onClose: () => void }) {
+export function FacturaModal({ pedido, onClose }: { pedido: (DatosFactura & { catalogo?: string; premio?: { tipo: string } }) | null; onClose: () => void }) {
   const { yo, toast, A } = useAdmin();
   const cv = useRef<HTMLCanvasElement>(null);
   const [listo, setListo] = useState(false);
@@ -35,6 +35,8 @@ export function FacturaModal({ pedido, onClose }: { pedido: (DatosFactura & { ca
     if (!pedido) return null;
     const pares = pedido.items.reduce((a, i) => a + i.qty, 0);
     const d = calcularDomicilio(A?.domicilios || DOMICILIOS_DEFAULT, pedido.cliente, pares, A?.envioGratisDesde || 0);
+    // ganó "domicilio gratis" en la ruleta
+    if (pedido.premio?.tipo === "envio") return { ...d, valor: 0, gratis: true };
     // todos los productos traen domicilio gratis (1.1)
     const ids = (pedido.items as { id?: string }[]).map((i) => i.id || "");
     return ids.length && ids.every((id) => domiGratis.includes(id)) ? { ...d, valor: 0, gratis: true } : d;

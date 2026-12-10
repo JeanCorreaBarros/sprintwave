@@ -87,6 +87,7 @@ export default async function PedidoPage(props: PageProps<"/pedido/[id]">) {
 
         <section className="m-7 mt-2 rounded-2xl bg-ink p-6 text-white">
           <div className="flex justify-between text-sm text-white/70"><span>{uni(p)}</span>{p.ahorro > 0 && <span className="text-amber-300">Ahorras {money(p.ahorro)}</span>}</div>
+          {p.premio && <div className="mt-2 flex justify-between text-sm font-semibold text-amber-300"><span>🎁 Premio ruleta: {p.premio.texto}</span><span>{p.premio.descuento ? `-${money(p.premio.descuento)}` : "Domicilio gratis"}</span></div>}
           <div className="mt-2 flex items-end justify-between"><span className="font-semibold">TOTAL</span><span className="font-display text-4xl font-black">{money(p.total)}</span></div>
         </section>
         <p className="px-7 pb-7 text-center text-xs text-neutral-500">Precios sujetos a confirmación de disponibilidad. ¡Gracias por tu compra!</p>

@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { Activity, Calculator, ScanLine, ClipboardList, ExternalLink, GalleryHorizontal, PartyPopper, Contact, Gauge, Image as ImageIcon, Layers, Loader2, LogOut, Package, Settings, Store, Tags, Users } from "lucide-react";
+import { Activity, Calculator, Gift, ScanLine, ClipboardList, ExternalLink, GalleryHorizontal, PartyPopper, Contact, Gauge, Image as ImageIcon, Layers, Loader2, LogOut, Package, Settings, Store, Tags, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -22,6 +22,7 @@ const TENIS: Item[] = [
   { href: "/admin/clientes", label: "Clientes", I: Contact },
   { href: "/admin/calculadora", label: "Calculadora de pedido", I: Calculator },
   { href: "/admin/promos", label: "Estudio de promos IA", I: ImageIcon },
+  { href: "/admin/ruleta", label: "Juegos: ruleta de premios", I: Gift },
   { href: "/admin/portada", label: "Portada", I: GalleryHorizontal },
   { href: "/admin/temporada", label: "Temporadas y festividades", I: PartyPopper },
 ];
