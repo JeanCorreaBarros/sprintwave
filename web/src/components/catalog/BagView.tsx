@@ -21,7 +21,7 @@ import { AlertaTalla } from "./AlertaTalla";
 import { CiudadPicker } from "./CiudadPicker";
 import { ubicarme } from "@/lib/ubicacion";
 import { useRuleta } from "@/lib/ruletaCliente";
-import { descuentoPremio, precioMasBarato } from "@/lib/ruleta";
+import { descuentoPremio } from "@/lib/ruleta";
 import { detallePremio } from "./Ruleta";
 
 /** Número que "corre" hasta el valor nuevo */
@@ -63,8 +63,15 @@ export function BagView() {
   const subtotalOk = lines.filter((l) => l.ok).reduce((a, l) => a + l.precio * l.qty, 0);
   const faltaMinimo = premio?.compraMinima ? Math.max(0, premio.compraMinima - subtotalOk) : 0;
   const premioAplica = !!premio && !faltaMinimo && subtotalOk > 0;
-  // el premio vale por un solo par: el más barato de la bolsa
-  const descuento = premioAplica && premio ? descuentoPremio(premio, precioMasBarato(lines.filter((l) => l.ok))) : 0;
+  // el premio vale por un solo par: el que el cliente elige (si no elige, el más barato)
+  const parElegido = useRuleta((s) => s.par);
+  const setPar = useRuleta((s) => s.setPar);
+  const okLines = lines.filter((l) => l.ok);
+  const lineaElegida = okLines.find((l) => `${l.p.id}|${l.talla}` === parElegido);
+  const baratoKey = okLines.length ? (() => { const m = okLines.reduce((a, l) => (l.precio < a.precio ? l : a)); return `${m.p.id}|${m.talla}`; })() : "";
+  const parKey = lineaElegida ? parElegido! : baratoKey;
+  const parPremio = okLines.find((l) => `${l.p.id}|${l.talla}` === parKey);
+  const descuento = premioAplica && premio ? descuentoPremio(premio, parPremio ? parPremio.precio : 0) : 0;
 
   const upsell = useMemo(() => {
     const inBag = new Set(lines.map((l) => l.p.id));
@@ -137,7 +144,7 @@ export function BagView() {
     try {
       // 1) El servidor crea el pedido y recalcula precios/stock
       const r = await fetch("/api/pedidos", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ catalogo: catalogo.id, items: lines.filter((l) => l.ok).map((l) => ({ id: l.p.id, talla: l.talla, qty: l.qty })), cliente, ...(premioAplica && premio ? { premio: premio.codigo } : {}) }) });
+        body: JSON.stringify({ catalogo: catalogo.id, items: lines.filter((l) => l.ok).map((l) => ({ id: l.p.id, talla: l.talla, qty: l.qty })), cliente, ...(premioAplica && premio ? { premio: premio.codigo, premioPara: parKey } : {}) }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "No se pudo crear el pedido");
       const ped = j.pedido;
@@ -161,7 +168,7 @@ export function BagView() {
       const cl = ped.cliente;
       const pr = ped.premio as { texto: string; tipo: string; descuento: number } | undefined;
       const gratisPorPares = !!A.envioGratisDesde && ped.pares >= A.envioGratisDesde;
-      const lineaPremio = pr ? `\n🎁 *Premio de la ruleta:* ${pr.texto}${pr.descuento ? ` (-${money(pr.descuento)})` : ""}${pr.tipo === "envio" && !gratisPorPares ? "\n🚚 *Domicilio GRATIS* (premio de la ruleta)" : ""}` : "";
+      const lineaPremio = pr ? `\n🎁 *Premio de la ruleta:* ${pr.texto}${pr.descuento ? ` (-${money(pr.descuento)}${parPremio ? ` en ${parPremio.p.nombre} talla ${parPremio.talla}` : ""})` : ""}${pr.tipo === "envio" && !gratisPorPares ? "\n🚚 *Domicilio GRATIS* (premio de la ruleta)" : ""}` : "";
       const msg = `¡Hola! 👋 Soy ${cl.nombre} y quiero hacer este pedido:
 
 🧾 *Pedido #${ped.id}*
@@ -247,6 +254,17 @@ Comprobante: ${url}
                   className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-[13px] ${premioAplica ? "bg-amber-50 text-amber-900" : "bg-soft text-muted"}`}>
                   <span>🎁 <b>Premio ruleta: {premio.texto}</b><br /><small>{faltaMinimo ? `Agrega ${money(faltaMinimo)} más para usarlo` : detallePremio(premio)}</small></span>
                   {premioAplica && (descuento ? <b className="whitespace-nowrap text-[15px]">-{money(descuento)}</b> : <b className="whitespace-nowrap">🚚 Gratis</b>)}
+                </motion.div>
+              )}
+              {premio && premioAplica && premio.tipo !== "envio" && okLines.length > 1 && (
+                <motion.div key="par" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-[13px]">
+                  <label htmlFor="par-premio" className="mb-1.5 block font-semibold">¿A qué par le aplicas tu premio?</label>
+                  <select id="par-premio" value={parKey} onChange={(e) => setPar(e.target.value)} className="h-10 w-full rounded-lg border border-line bg-white px-2 text-[13.5px] font-medium">
+                    {okLines.map((l) => {
+                      const k = `${l.p.id}|${l.talla}`;
+                      return <option key={k} value={k}>{l.p.nombre} · talla {l.talla} · {money(l.precio)} (−{money(descuentoPremio(premio, l.precio))})</option>;
+                    })}
+                  </select>
                 </motion.div>
               )}
             </AnimatePresence>

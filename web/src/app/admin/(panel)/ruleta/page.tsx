@@ -152,7 +152,7 @@ export default function RuletaPage() {
           </Card>
 
           <Card title="Premios y probabilidades" right={<Btn variant="ghost" onClick={agregar} disabled={c.premios.length >= 12}><Plus size={16} />Agregar</Btn>}>
-            <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">Los descuentos (% o $) valen por <b>un solo par o producto</b>: el de menor precio de la bolsa. El $ nunca pasa del precio de ese par.</p>
+            <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">Los descuentos (% o $) valen por <b>un solo par o producto</b>, el que el cliente elija en su bolsa (si no elige, el de menor precio). El $ nunca pasa del precio de ese par.</p>
             <div className="hidden grid-cols-[34px_1.4fr_1.1fr_.8fr_.8fr_auto] gap-2 px-1 pb-2 text-[11.5px] font-semibold uppercase tracking-wider text-neutral-500 md:grid">
               <span>Color</span><span>Texto en la ruleta</span><span>Tipo</span><span>Valor</span><span>Peso</span><span />
             </div>

@@ -26,7 +26,9 @@ export type ConfigRuleta = {
   premios: PremioRuleta[];
 };
 /** Lo único de la ruleta que ve el cliente: textos y colores (sin pesos) */
-export type RuletaPublica = { activa: boolean; titulo: string; casillas: { texto: string; color: string }[]; compraMinima: number };
+export type RuletaPublica = { activa: boolean; titulo: string; casillas: { texto: string; color: string }[]; compraMinima: number;
+  /** reglas para los términos y condiciones (no incluye probabilidades) */
+  esperaHoras?: number; soloUnaVez?: boolean; diasPremio?: number };
 /** Premio ganado, tal como lo guarda el navegador (el servidor tiene el registro real) */
 export type PremioGanado = { codigo: string; texto: string; tipo: Exclude<TipoPremio, "nada">; valor: number; vence: string; compraMinima: number };
 /** Premio aplicado a un pedido */
@@ -92,7 +94,8 @@ export const ruletaLista = (c: ConfigRuleta) => c.activa && c.premios.length >= 
 
 export function ruletaPublica(c?: ConfigRuleta): RuletaPublica {
   const r = limpiarRuleta(c || RULETA_DEFAULT);
-  return { activa: ruletaLista(r), titulo: r.titulo, casillas: r.premios.map((p) => ({ texto: p.texto, color: p.color })), compraMinima: r.compraMinima };
+  return { activa: ruletaLista(r), titulo: r.titulo, casillas: r.premios.map((p) => ({ texto: p.texto, color: p.color })), compraMinima: r.compraMinima,
+    esperaHoras: r.esperaHoras, soloUnaVez: r.soloUnaVez, diasPremio: r.diasPremio };
 }
 
 /**

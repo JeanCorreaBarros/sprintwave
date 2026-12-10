@@ -4,6 +4,8 @@ import type { PremioGanado } from "./ruleta";
 
 // Estado de la ruleta en el navegador: el premio ganado (el servidor guarda el registro real) y si el modal está abierto.
 const CLAVE = "ruleta-premio";
+const CLAVE_PAR = "ruleta-par";
+const leerPar = () => { try { return localStorage.getItem(CLAVE_PAR) || null; } catch { return null; } };
 const leer = (): PremioGanado | null => {
   try {
     const p = JSON.parse(localStorage.getItem(CLAVE) || "null") as PremioGanado | null;
@@ -13,6 +15,9 @@ const leer = (): PremioGanado | null => {
 
 type S = {
   premio: PremioGanado | null;
+  /** par de la bolsa al que el cliente le aplica el premio ("id|talla"); null = el más barato */
+  par: string | null;
+  setPar: (k: string | null) => void;
   /** cuándo puede volver a girar (ms); 0 = ya puede */
   proximo: number;
   abierta: boolean;
@@ -27,18 +32,20 @@ type S = {
 
 export const useRuleta = create<S>()((set, get) => ({
   premio: null,
+  par: null,
+  setPar: (par) => { try { if (par) localStorage.setItem(CLAVE_PAR, par); else localStorage.removeItem(CLAVE_PAR); } catch {} set({ par }); },
   proximo: 0,
   abierta: false,
   listo: false,
   abrir: (abierta) => set({ abierta }),
   setPremio: (premio) => {
-    try { if (premio) localStorage.setItem(CLAVE, JSON.stringify(premio)); else localStorage.removeItem(CLAVE); } catch {}
-    set({ premio });
+    try { if (premio) localStorage.setItem(CLAVE, JSON.stringify(premio)); else { localStorage.removeItem(CLAVE); localStorage.removeItem(CLAVE_PAR); } } catch {}
+    set(premio ? { premio } : { premio, par: null });
   },
   setProximo: (proximo) => set({ proximo }),
   cargar: async () => {
     const guardado = leer();
-    set({ premio: guardado });
+    set({ premio: guardado, par: guardado ? leerPar() : null });
     try {
       const r = await fetch(`/api/ruleta${guardado ? `?c=${encodeURIComponent(guardado.codigo)}` : ""}`, { cache: "no-store" });
       const j = await r.json();

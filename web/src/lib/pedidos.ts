@@ -52,7 +52,7 @@ export const idValido = (id: string) => /^[A-Z2-9]{8}$/.test(id);
 
 
 /** Crea el pedido recalculando TODO en el servidor (nunca se confía en precios del navegador) */
-export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string>; catalogo?: string; premio?: string }, dispositivo = ""): Promise<{ pedido: Pedido; avisoPremio?: string }> {
+export async function crearPedido(input: { items?: { id: string; talla: string; qty: number }[]; cliente?: Record<string, string>; catalogo?: string; premio?: string; premioPara?: string }, dispositivo = ""): Promise<{ pedido: Pedido; avisoPremio?: string }> {
   const raw = Array.isArray(input.items) ? input.items.slice(0, 30) : [];
   if (!raw.length) throw new Error("El pedido está vacío");
   const cliente = limpiarCliente(input.cliente || {});
@@ -90,7 +90,10 @@ export async function crearPedido(input: { items?: { id: string; talla: string; 
   // del navegador solo se toma el CÓDIGO; tipo, valor y descuento salen del registro del servidor
   if (typeof input.premio === "string" && input.premio) {
     // el descuento vale por un solo par: el más barato del pedido (precio que puso el servidor, no el navegador)
-    const r = await usarPremio(input.premio, pedido.total, precioMasBarato(items), pedido.id, dispositivo);
+    // el cliente elige a qué par aplicarlo ("id|talla"); el precio es el del servidor. Si no eligió o no está, el más barato.
+    const [pid, ptalla] = typeof input.premioPara === "string" ? input.premioPara.slice(0, 200).split("|") : [];
+    const elegido = items.find((l) => l.id === pid && l.talla === ptalla);
+    const r = await usarPremio(input.premio, pedido.total, elegido ? elegido.precio : precioMasBarato(items), pedido.id, dispositivo);
     if ("error" in r) avisoPremio = r.error;
     else {
       pedido.subtotal = pedido.total;
