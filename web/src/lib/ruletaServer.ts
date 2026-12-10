@@ -146,7 +146,7 @@ export async function estadoPremio(codigo: unknown, dispositivo: string): Promis
  * Al crear el pedido: valida el premio (firma, registro, navegador que lo ganó, vencimiento, uso y compra mínima)
  * y lo marca como usado. El tipo, el valor y el descuento salen del registro del servidor, nunca del navegador.
  */
-export async function usarPremio(codigo: unknown, subtotal: number, pedidoId: string, dispositivo: string): Promise<{ premio: PremioPedido } | { error: string }> {
+export async function usarPremio(codigo: unknown, subtotal: number, precioUnidad: number, pedidoId: string, dispositivo: string): Promise<{ premio: PremioPedido } | { error: string }> {
   if (!codigoValido(codigo)) return { error: "El premio de la ruleta no es válido" };
   return conRegistro((r) => {
     const p = r.premios[codigo];
@@ -157,7 +157,7 @@ export async function usarPremio(codigo: unknown, subtotal: number, pedidoId: st
     if (p.compraMinima && subtotal < p.compraMinima) return { error: "Tu pedido no llega a la compra mínima para usar el premio" };
     p.usado = pedidoId;
     r.total.usados++;
-    return { premio: { codigo, texto: p.texto, tipo: p.tipo, valor: p.valor, descuento: descuentoPremio(p, subtotal) } };
+    return { premio: { codigo, texto: p.texto, tipo: p.tipo, valor: p.valor, descuento: descuentoPremio(p, Number.isFinite(precioUnidad) ? precioUnidad : 0) } };
   });
 }
 

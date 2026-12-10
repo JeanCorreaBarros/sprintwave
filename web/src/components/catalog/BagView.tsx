@@ -21,7 +21,7 @@ import { AlertaTalla } from "./AlertaTalla";
 import { CiudadPicker } from "./CiudadPicker";
 import { ubicarme } from "@/lib/ubicacion";
 import { useRuleta } from "@/lib/ruletaCliente";
-import { descuentoPremio } from "@/lib/ruleta";
+import { descuentoPremio, precioMasBarato } from "@/lib/ruleta";
 import { detallePremio } from "./Ruleta";
 
 /** Número que "corre" hasta el valor nuevo */
@@ -63,7 +63,8 @@ export function BagView() {
   const subtotalOk = lines.filter((l) => l.ok).reduce((a, l) => a + l.precio * l.qty, 0);
   const faltaMinimo = premio?.compraMinima ? Math.max(0, premio.compraMinima - subtotalOk) : 0;
   const premioAplica = !!premio && !faltaMinimo && subtotalOk > 0;
-  const descuento = premioAplica && premio ? descuentoPremio(premio, subtotalOk) : 0;
+  // el premio vale por un solo par: el más barato de la bolsa
+  const descuento = premioAplica && premio ? descuentoPremio(premio, precioMasBarato(lines.filter((l) => l.ok))) : 0;
 
   const upsell = useMemo(() => {
     const inBag = new Set(lines.map((l) => l.p.id));

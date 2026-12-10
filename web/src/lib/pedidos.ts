@@ -8,6 +8,7 @@ import { getTienda } from "./catalogos";
 import { limpiarCliente, validarCliente, type Cliente } from "./cliente";
 import type { PremioPedido } from "./ruleta";
 import { liberarPremio, usarPremio } from "./ruletaServer";
+import { precioMasBarato } from "./ruleta";
 
 export const PEDIDOS_DIR = path.join(DATA_DIR, "pedidos");
 
@@ -88,7 +89,8 @@ export async function crearPedido(input: { items?: { id: string; talla: string; 
   let avisoPremio: string | undefined;
   // del navegador solo se toma el CÓDIGO; tipo, valor y descuento salen del registro del servidor
   if (typeof input.premio === "string" && input.premio) {
-    const r = await usarPremio(input.premio, pedido.total, pedido.id, dispositivo);
+    // el descuento vale por un solo par: el más barato del pedido (precio que puso el servidor, no el navegador)
+    const r = await usarPremio(input.premio, pedido.total, precioMasBarato(items), pedido.id, dispositivo);
     if ("error" in r) avisoPremio = r.error;
     else {
       pedido.subtotal = pedido.total;

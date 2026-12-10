@@ -95,9 +95,18 @@ export function ruletaPublica(c?: ConfigRuleta): RuletaPublica {
   return { activa: ruletaLista(r), titulo: r.titulo, casillas: r.premios.map((p) => ({ texto: p.texto, color: p.color })), compraMinima: r.compraMinima };
 }
 
-/** Cuánto se descuenta del subtotal (domicilio gratis no descuenta dinero) */
-export function descuentoPremio(p: { tipo: TipoPremio; valor: number }, subtotal: number) {
-  if (p.tipo === "pct") return Math.min(subtotal, Math.round((subtotal * p.valor) / 100));
-  if (p.tipo === "monto") return Math.min(subtotal, p.valor);
+/**
+ * Cuánto se descuenta: el premio vale por UN SOLO par o producto, el más barato de la bolsa
+ * (precioUnidad = precio de ese par). Domicilio gratis no descuenta dinero.
+ */
+export function descuentoPremio(p: { tipo: TipoPremio; valor: number }, precioUnidad: number) {
+  const base = Math.max(0, precioUnidad || 0);
+  if (p.tipo === "pct") return Math.min(base, Math.round((base * p.valor) / 100));
+  if (p.tipo === "monto") return Math.min(base, p.valor);
   return 0;
 }
+/** Precio del par más barato de la bolsa (a ese se le aplica el premio) */
+export const precioMasBarato = (lineas: { precio: number; qty: number }[]) => {
+  const m = lineas.filter((l) => l.qty > 0 && l.precio > 0).reduce((a, l) => Math.min(a, l.precio), Infinity);
+  return Number.isFinite(m) ? m : 0;
+};

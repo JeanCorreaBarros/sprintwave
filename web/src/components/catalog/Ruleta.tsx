@@ -11,7 +11,7 @@ import type { PremioGanado } from "@/lib/ruleta";
 
 /** "10% OFF", "Domicilio gratis"… con el detalle de lo que vale */
 export const detallePremio = (p: Pick<PremioGanado, "tipo" | "valor">) =>
-  p.tipo === "envio" ? "Domicilio gratis en tu pedido" : p.tipo === "pct" ? `${p.valor}% de descuento en tu pedido` : `${money(p.valor)} de descuento en tu pedido`;
+  p.tipo === "envio" ? "Domicilio gratis en tu pedido" : p.tipo === "pct" ? `${p.valor}% de descuento en un par (el de menor precio de tu bolsa)` : `${money(p.valor)} de descuento en un par (el de menor precio de tu bolsa)`;
 const venceTxt = (iso: string) => new Date(iso).toLocaleDateString("es-CO", { day: "numeric", month: "long" });
 
 /** Confeti simple con motion */
