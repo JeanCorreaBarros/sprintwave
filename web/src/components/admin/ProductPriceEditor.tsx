@@ -35,8 +35,8 @@ export function ProductPriceEditor({ p, onClose }: { p: ProductoPrivado | null; 
   };
   const cfgPreview = p ? { ...A, preciosProducto: { ...A.preciosProducto, [p.id]: clean() } } : A;
   const r = p ? aplicarPrecios(p, cfgPreview) : null;
-  const costo6 = p ? costoPar(p.precio, A, true) : 0;
-  const costo1 = p ? costoPar(p.precio, A, false) : 0;
+  const costo6 = p ? costoPar(p.precio, A, true, p.fuente) : 0;
+  const costo1 = p ? costoPar(p.precio, A, false, p.fuente) : 0;
   const regla = p ? reglaPara(p, A.reglasPrecio || []) : undefined;
 
   const persist = async (value: AjusteProducto | null) => {

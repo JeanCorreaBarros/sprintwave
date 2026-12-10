@@ -1,9 +1,10 @@
 import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { getAjustes, getProductosPrivados, IMG_DIR, saveAjustes, saveProductosPrivados } from "./store";
+import { getAjustes, getProductosPrivados, imgDir, saveAjustes, saveProductosPrivados } from "./store";
 import { detectarCambios, registrarCambios } from "./cambiosPrecio";
-import type { EstadoEscaneo, ProductoPrivado, ResumenEscaneo } from "./types";
+import { leerShopify, palabrasProveedor, type Leido, type ShopifyProducto } from "./shopify";
+import type { EstadoEscaneo, Fuente, ProductoPrivado, ResumenEscaneo } from "./types";
 
 const UA = "Mozilla/5.0 (compatible; CatalogoTenis/2.0)";
 const CONCURRENCY = 6;
@@ -12,12 +13,15 @@ const MAX_FOTOS = 6;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function get(url: string, tries = 3) {
   for (let i = 0; i < tries; i++) {
+    let espera = 800 * (i + 1);
     try {
       const r = await fetch(url, { headers: { "User-Agent": UA }, cache: "no-store" });
       if (r.ok) return r;
       if (r.status === 404) return null;
+      // "demasiadas solicitudes": esperar lo que pida la tienda (Shopify) y reintentar con más calma
+      if (r.status === 429 || r.status === 430) { espera = Math.min(Number(r.headers.get("retry-after")) * 1000 || 4000 * (i + 1), 30000); tries = Math.max(tries, 6); }
     } catch {}
-    await sleep(800 * (i + 1));
+    await sleep(espera);
   }
   return null;
 }
@@ -64,7 +68,7 @@ function normalizeBrand(cat: string, name: string) {
 type Parsed = ProductoPrivado & { fuentes: string[] };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-function parseProduct(html: string, rel: string, store: string): Parsed {
+function parseProduct(html: string, rel: string, store: string, prefijo = ""): Parsed {
   let ld: any[] = [];
   try { ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]); } catch {}
   ld = Array.isArray(ld) ? ld : [ld];
@@ -110,7 +114,7 @@ function parseProduct(html: string, rel: string, store: string): Parsed {
   const slug = new URL(store).hostname.split(".")[0];
 
   return {
-    id: slugify(rel.slice(1)),
+    id: prefijo + slugify(rel.slice(1)),
     nombre,
     marca: normalizeBrand(decode(mid[0] || "").trim(), nombre),
     modelo: decode(mid[1] || "").trim(),
@@ -123,7 +127,7 @@ function parseProduct(html: string, rel: string, store: string): Parsed {
   };
 }
 
-async function downloadPhotos(p: Parsed) {
+async function downloadPhotos(p: Parsed, IMG_DIR: string) {
   const out: string[] = [];
   for (let i = 0; i < p.fuentes.length; i++) {
     const imgId = p.fuentes[i].match(/image\/(\d+)\//)![1];
@@ -135,11 +139,11 @@ async function downloadPhotos(p: Parsed) {
       const z = await get(p.fuentes[i].replace(/thumb\/\d+\/\d+/, "thumb/1600/2133"));
       if (z) await fs.writeFile(zDest, Buffer.from(await z.arrayBuffer())).catch(() => {});
     }
-    try { await fs.access(dest); out.push(`/media/img/${file}`); continue; } catch {}
+    try { await fs.access(dest); out.push(`/media/${path.basename(IMG_DIR)}/${file}`); continue; } catch {}
     const r = await get(p.fuentes[i]);
     if (!r) continue;
     await fs.writeFile(dest, Buffer.from(await r.arrayBuffer()));
-    out.push(`/media/img/${file}`);
+    out.push(`/media/${path.basename(IMG_DIR)}/${file}`);
   }
   return out;
 }
@@ -157,25 +161,45 @@ function emit(force = false) {
   g.__scanListeners!.forEach((f) => f(g.__scan!));
 }
 
-export function startScan(storeUrl: string) {
+/** Escanea una tienda proveedora: t1 (la primera) o t2 (la segunda). Una a la vez. */
+export function startScan(storeUrl: string, fuente: Fuente = "t1") {
   if (g.__scan!.corriendo) return false;
-  g.__scan = { corriendo: true, log: [], etapa: "catalogo", hecho: 0, total: 0, resultado: null, error: null };
+  g.__scan = { fuente, corriendo: true, log: [], etapa: "catalogo", hecho: 0, total: 0, resultado: null, error: null };
   emit(true);
-  run(storeUrl)
-    .then(async (r) => { g.__scan!.resultado = r; await saveAjustes({ urlTienda: storeUrl, ultimoEscaneo: r }); })
+  run(storeUrl, fuente)
+    .then(async (r) => { g.__scan!.resultado = r; await saveAjustes(fuente === "t2" ? { urlTienda2: storeUrl, ultimoEscaneo2: r } : { urlTienda: storeUrl, ultimoEscaneo: r }); })
     .catch((e) => { g.__scan!.error = e.message; g.__scan!.log.push("❌ " + e.message); })
     .finally(() => { g.__scan!.corriendo = false; emit(true); });
   return true;
 }
 
-async function run(storeUrl: string): Promise<ResumenEscaneo> {
+/** ¿Es una tienda Shopify? Se reconoce por su página de inicio (cdn.shopify.com / Shopify.theme) */
+async function esShopify(store: string) {
+  const html = await getText(store + "/");
+  if (!html) throw new Error("La tienda no respondió o no está permitiendo el escaneo en este momento. Intenta más tarde.");
+  return /cdn\.shopify\.com|Shopify\.theme|shopify-section/i.test(html);
+}
+
+async function run(storeUrl: string, fuente: Fuente): Promise<ResumenEscaneo> {
   const S = g.__scan!;
   const log = (m: string) => { S.log.push(m); emit(true); };
   const prog = (etapa: string) => (d: number, t: number) => { S.etapa = etapa; S.hecho = d; S.total = t; emit(d === t); };
   const store = new URL(/^https?:\/\//.test(storeUrl) ? storeUrl : "https://" + storeUrl).origin;
+  const IMG_DIR = imgDir(fuente);
+  const prefijo = fuente === "t2" ? "t2-" : "";
   log(`Escaneando ${store}`);
   await fs.mkdir(IMG_DIR, { recursive: true });
 
+  const products = (await esShopify(store))
+    ? await leerTiendaShopify(store, prefijo, IMG_DIR, log, prog)
+    : await leerTiendaJumpseller(store, prefijo, IMG_DIR, log, prog);
+  return guardar(products, store, fuente, IMG_DIR, log);
+}
+
+type Log = (m: string) => void;
+type Prog = (etapa: string) => (d: number, t: number) => void;
+
+async function leerTiendaJumpseller(store: string, prefijo: string, IMG_DIR: string, log: Log, prog: Prog): Promise<ProductoPrivado[]> {
   const urls = new Set<string>();
   for (let page = 1; page < 300; page++) {
     const html = await getText(`${store}/catalogo?page=${page}`);
@@ -187,28 +211,80 @@ async function run(storeUrl: string): Promise<ResumenEscaneo> {
     if (!found.length || urls.size === before) break;
   }
   const rels = [...urls];
-  if (!rels.length) throw new Error("No encontré productos. ¿Es una tienda Jumpseller con /catalogo?");
+  if (!rels.length) throw new Error("No encontré productos. ¿Es una tienda Jumpseller (con /catalogo) o Shopify?");
   log(`${rels.length} productos encontrados. Leyendo tallas, stock y precios…`);
 
   const products = (await pool(rels, CONCURRENCY, async (rel) => {
     const html = await getText(store + rel);
     if (!html) return null;
-    try { return parseProduct(html, rel, store); } catch (e) { log(`Error en ${rel}: ${(e as Error).message}`); return null; }
+    try { return parseProduct(html, rel, store, prefijo); } catch (e) { log(`Error en ${rel}: ${(e as Error).message}`); return null; }
   }, prog("productos"))).filter(Boolean) as Parsed[];
 
   log("Descargando fotos nuevas…");
-  await pool(products, CONCURRENCY, async (p) => { p.imagenes = await downloadPhotos(p); }, prog("fotos"));
+  await pool(products, CONCURRENCY, async (p) => { p.imagenes = await downloadPhotos(p, IMG_DIR); }, prog("fotos"));
+  return products.map(({ fuentes: _f, ...p }) => p);
+}
 
+/** Tienda Shopify: el catálogo sale de /products.json (250 por página); solo calzado con tallas disponibles */
+async function leerTiendaShopify(store: string, prefijo: string, IMG_DIR: string, log: Log, prog: Prog): Promise<ProductoPrivado[]> {
+  const todos: ShopifyProducto[] = [];
+  for (let page = 1; page <= 60; page++) {
+    const r = await get(`${store}/products.json?limit=250&page=${page}`);
+    if (!r) throw new Error(page === 1 ? "La tienda no respondió. Intenta de nuevo en unos minutos." : `La tienda dejó de responder en la página ${page}. Intenta de nuevo en unos minutos.`);
+    let l: ShopifyProducto[] = [];
+    try { l = (await r.json()).products || []; } catch {}
+    log(`Página ${page}: ${l.length} productos`);
+    if (!l.length) break;
+    todos.push(...l);
+    prog("catalogo")(page, page + 1);
+    await sleep(700); // con calma: Shopify limita las solicitudes seguidas
+  }
+  if (!todos.length) throw new Error("La tienda no tiene productos publicados.");
+  const ocultar = palabrasProveedor(store, todos);
+  const leidos = todos.map((p) => leerShopify(p, store, prefijo, ocultar)).filter(Boolean) as Leido[];
+  // dos productos con el mismo link: se deja el primero
+  const unicos = [...new Map(leidos.map((p) => [p.id, p])).values()];
+  log(`${todos.length} productos en la tienda → ${unicos.length} tenis con tallas disponibles (se omiten agotados, perfumes, bolsos, ropa…).`);
+  if (!unicos.length) throw new Error("No encontré tenis con tallas disponibles en esa tienda.");
+
+  log("Descargando fotos nuevas…");
+  await pool(unicos, CONCURRENCY, async (p) => { p.imagenes = await fotosShopify(p, IMG_DIR); }, prog("fotos"));
+  return unicos.filter((p) => p.imagenes.length).map(({ fotos: _f, ...p }) => p);
+}
+
+/** Fotos de Shopify en WebP de 1000 px (las ya descargadas no se vuelven a bajar) */
+async function fotosShopify(p: Leido, IMG_DIR: string) {
+  const out: string[] = [];
+  const carpeta = path.basename(IMG_DIR);
+  for (const f of p.fotos) {
+    const file = `${p.id}-${f.clave.replace(/\D/g, "").slice(-12)}.webp`;
+    const dest = path.join(IMG_DIR, file);
+    try { await fs.access(dest); out.push(`/media/${carpeta}/${file}`); continue; } catch {}
+    const u = f.url + (f.url.includes("?") ? "&" : "?") + "width=1000";
+    let r: Response | null = null;
+    for (let i = 0; i < 3 && !r; i++) {
+      try { const x = await fetch(u, { headers: { "User-Agent": UA, Accept: "image/webp,image/*" }, cache: "no-store" }); if (x.ok) r = x; } catch {}
+      if (!r) await sleep(800 * (i + 1));
+    }
+    if (!r || !/image\/webp/.test(r.headers.get("content-type") || "")) continue;
+    await fs.writeFile(dest, Buffer.from(await r.arrayBuffer()));
+    out.push(`/media/${carpeta}/${file}`);
+  }
+  return out;
+}
+
+/** Borra fotos viejas de esta tienda, avisa cambios de precio y guarda */
+async function guardar(products: ProductoPrivado[], store: string, fuente: Fuente, IMG_DIR: string, log: Log): Promise<ResumenEscaneo> {
   const keep = new Set(products.flatMap((p) => p.imagenes.map((x) => path.basename(x))));
   let removed = 0;
   for (const f of await fs.readdir(IMG_DIR)) if (!keep.has(f) && !keep.has(f.replace(/-z\.webp$/, ".webp"))) { await fs.unlink(path.join(IMG_DIR, f)); removed++; }
 
   const fecha = new Date().toISOString();
-  const nuevos = products.map(({ fuentes: _f, ...p }) => p);
+  const nuevos = products;
   // Cambios de precio respecto al escaneo anterior (para avisarte y que revises tus precios)
   let cambios: ReturnType<typeof detectarCambios> = [];
-  try { cambios = detectarCambios((await getProductosPrivados()).productos, nuevos, await getAjustes()); } catch {}
-  await saveProductosPrivados({ tienda: store, actualizado: fecha, productos: nuevos });
+  try { cambios = detectarCambios((await getProductosPrivados(fuente)).productos, nuevos, await getAjustes()); } catch {}
+  await saveProductosPrivados({ tienda: store, actualizado: fecha, productos: nuevos }, fuente);
   if (cambios.length) { log(`🏷️ ${cambios.length} cambios de precio en la tienda (revísalos en Precios y promos)`); await registrarCambios(cambios).catch(() => {}); }
   const r = { total: products.length, conStock: products.filter((p) => p.disponible).length,
     enPromo: products.filter((p) => p.precioAntes).length, fotosBorradas: removed, fecha };

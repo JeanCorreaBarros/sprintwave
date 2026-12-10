@@ -17,20 +17,27 @@ export default function Productos() {
   const [brand, setBrand] = useState("");
   const [filter, setFilter] = useState("");
   const [gen, setGen] = useState("");
+  const [tienda, setTienda] = useState("");
   const [limit, setLimit] = useState(60);
   const [edit, setEdit] = useState<ProductoPrivado | null>(null);
-  const marcas = useMemo(() => [...new Set(productos.map((p) => p.marca))].sort(), [productos]);
+  const deTienda = useMemo(() => productos.filter((p) => !tienda || (p.fuente || "t1") === tienda), [productos, tienda]);
+  const marcas = useMemo(() => {
+    const n: Record<string, number> = {};
+    deTienda.forEach((p) => (n[p.marca] = (n[p.marca] || 0) + 1));
+    return Object.entries(n).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [deTienda]);
+  const hayT2 = productos.some((p) => p.fuente === "t2");
   const rows = useMemo(() => {
     if (!A) return [];
     const hidden = new Set(A.ocultos);
-    return productos.map((p) => {
+    return deTienda.map((p) => {
       const r = aplicarPrecios(p, A);
       const manual = A.generos?.[p.id];
-      return { p, r, hidden: hidden.has(p.id), custom: !!A.preciosProducto?.[p.id], costo: costoPar(p.precio, A, true), manual, genero: manual || generoAuto(p) };
+      return { p, r, hidden: hidden.has(p.id), custom: !!A.preciosProducto?.[p.id], costo: costoPar(p.precio, A, true, p.fuente), manual, genero: manual || generoAuto(p) };
     }).filter(({ p, hidden, custom, genero }) => (!gen || genero === gen) &&
       (!q || (p.nombre + " " + p.marca).toLowerCase().includes(q.toLowerCase())) && (!brand || p.marca === brand) &&
       (!filter || (filter === "stock" && p.disponible) || (filter === "out" && !p.disponible) || (filter === "promo" && p.precioAntes) || (filter === "hidden" && hidden) || (filter === "custom" && custom)));
-  }, [productos, A, q, brand, filter, gen]);
+  }, [deTienda, A, q, brand, filter, gen]);
   if (!A) return null;
 
   const toggle = async (id: string, visible: boolean) => {
@@ -39,6 +46,14 @@ export default function Productos() {
     await save({ ocultos: [...s] });
     toast(visible ? "Visible en el catálogo" : "Oculto del catálogo");
   };
+  // mostrar u ocultar de una vez todos los productos que se ven con los filtros de arriba
+  const todos = async (visible: boolean) => {
+    const s = new Set(A.ocultos);
+    rows.forEach(({ p }) => (visible ? s.delete(p.id) : s.add(p.id)));
+    await save({ ocultos: [...s] });
+    toast(`${rows.length} producto(s) ${visible ? "visibles" : "ocultos"}`);
+  };
+  const t2Apagada = A.fuente2Activa !== true;
   // "" = automático (por descripción y tallas)
   const cambiarGenero = async (id: string, g: string) => {
     const m = { ...(A.generos || {}) };
@@ -53,7 +68,12 @@ export default function Productos() {
         <div className="mb-3 flex flex-wrap gap-2">
           <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-neutral-200 px-3"><Search size={16} className="text-neutral-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…" className="h-10 flex-1 outline-none" /></label>
-          <select value={brand} onChange={(e) => setBrand(e.target.value)} className={`${inputCls} !w-auto`}><option value="">Todas las marcas</option>{marcas.map((m) => <option key={m}>{m}</option>)}</select>
+          {hayT2 && (
+            <select value={tienda} onChange={(e) => { setTienda(e.target.value); setBrand(""); }} className={`${inputCls} !w-auto`}>
+              <option value="">Las dos tiendas</option><option value="t1">Tienda 1</option><option value="t2">Tienda 2{t2Apagada ? " (apagada)" : ""}</option>
+            </select>
+          )}
+          <select value={brand} onChange={(e) => setBrand(e.target.value)} className={`${inputCls} !w-auto`}><option value="">Todas las marcas</option>{marcas.map(([m, n]) => <option key={m} value={m}>{m} ({n})</option>)}</select>
           <select value={filter} onChange={(e) => setFilter(e.target.value)} className={`${inputCls} !w-auto`}>
             <option value="">Todos</option><option value="stock">Con stock</option><option value="out">Agotados</option><option value="promo">Promo de la tienda</option><option value="custom">Con precio personalizado</option><option value="hidden">Ocultos</option>
           </select>
@@ -62,6 +82,14 @@ export default function Productos() {
           </select>
           <span className="self-center text-sm text-neutral-500">{rows.length} productos</span>
         </div>
+        {rows.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
+            <span className="text-neutral-500">Con estos filtros:</span>
+            <button onClick={() => todos(true)} className="rounded-lg border border-neutral-200 px-2.5 py-1 font-semibold hover:bg-neutral-50">Mostrar los {rows.length}</button>
+            <button onClick={() => todos(false)} className="rounded-lg border border-neutral-200 px-2.5 py-1 font-semibold hover:bg-neutral-50">Ocultar los {rows.length}</button>
+            {tienda === "t2" && t2Apagada && <span className="font-medium text-amber-700">La Tienda 2 está apagada: nada de esto se ve hasta que la prendas en el Inicio del panel.</span>}
+          </div>
+        )}
         <div className="overflow-auto rounded-xl border border-neutral-100">
           <table className="w-full min-w-[900px] text-sm">
             <thead className="sticky top-0 z-10 bg-white text-left text-[11px] uppercase tracking-wider text-neutral-500">
@@ -78,6 +106,7 @@ export default function Productos() {
                       {!p.disponible && <Pill tone="red">Agotado</Pill>}
                       {p.precioAntes && <Pill tone="amber">Promo tienda</Pill>}
                       {custom && <Pill tone="blue">Precio propio</Pill>}
+                      {hayT2 && <Pill tone={p.fuente === "t2" ? "blue" : "gray"}>Tienda {p.fuente === "t2" ? 2 : 1}</Pill>}
                       <a href={p.url} target="_blank" rel="noopener" className="inline-flex items-center gap-0.5 hover:text-neutral-900">proveedor <ExternalLink size={11} /></a>
                     </div>
                   </td>

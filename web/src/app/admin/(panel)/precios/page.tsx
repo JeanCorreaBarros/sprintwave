@@ -18,6 +18,8 @@ export default function Precios() {
   useEffect(() => { if (A && !cfg) setCfg({ reglasPrecio: A.reglasPrecio || [], preciosProducto: A.preciosProducto || {}, politicaPromo: A.politicaPromo || { modo: "mantener" }, redondeo: A.redondeo ?? 0 }); }, [A, cfg]);
 
   const marcas = useMemo(() => [...new Set(productos.map((p) => p.marca))].sort(), [productos]);
+  const hayT2 = productos.some((p) => p.fuente === "t2");
+  const [verTienda, setVerTienda] = useState("");
   const precios = useMemo(() => {
     const m: Record<number, number> = {};
     productos.forEach((p) => (m[p.precio] = (m[p.precio] || 0) + 1));
@@ -27,13 +29,14 @@ export default function Precios() {
     if (!cfg || !A) return [];
     return productos.map((p) => {
       const r = aplicarPrecios(p, cfg);
-      const costo = costoPar(p.precio, A, true);
+      const costo = costoPar(p.precio, A, true, p.fuente);
       return { p, venta: r.precio, antes: r.precioAntes, delta: r.precio - p.precio, costo, margen: r.precio - costo, origen: r.desglose.origen };
     });
   }, [productos, cfg, A]);
   if (!cfg || !A) return null;
-  const changed = preview.filter((x) => x.delta !== 0 || (x.antes ?? 0) !== (x.p.precioAntes ?? 0));
-  const avgMargin = preview.length ? preview.reduce((a, x) => a + x.margen, 0) / preview.length : 0;
+  const vista = preview.filter((x) => !verTienda || (x.p.fuente || "t1") === verTienda);
+  const changed = vista.filter((x) => x.delta !== 0 || (x.antes ?? 0) !== (x.p.precioAntes ?? 0));
+  const avgMargin = vista.length ? vista.reduce((a, x) => a + x.margen, 0) / vista.length : 0;
   const set = (patch: Partial<ConfigPrecios>) => setCfg({ ...cfg, ...patch });
   const setRule = (id: string, patch: Partial<ReglaPrecio>) => set({ reglasPrecio: cfg.reglasPrecio.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
   const affects = (r: ReglaPrecio) => productos.filter((p) => reglaPara(p, [{ ...r, activa: true }])).length;
@@ -79,6 +82,11 @@ export default function Precios() {
                       {(r.criterio === "precio" || r.criterio === "rango") && <input type="number" step={1000} value={r.valor ?? ""} onChange={(e) => setRule(r.id, { valor: +e.target.value })} className={`${inputCls} !w-32`} />}
                       {r.criterio === "rango" && <><span className="text-sm">y</span><input type="number" step={1000} value={r.hasta ?? ""} onChange={(e) => setRule(r.id, { hasta: +e.target.value })} className={`${inputCls} !w-32`} /></>}
                       {r.criterio === "marca" && <select value={r.marca || ""} onChange={(e) => setRule(r.id, { marca: e.target.value })} className={`${inputCls} !w-auto`}><option value="">Elige…</option>{marcas.map((m) => <option key={m}>{m}</option>)}</select>}
+                      {hayT2 && (
+                        <select value={r.fuente || ""} onChange={(e) => setRule(r.id, { fuente: (e.target.value || undefined) as ReglaPrecio["fuente"] })} className={`${inputCls} !w-auto`} title="¿A qué tienda proveedora aplica?">
+                          <option value="">de las dos tiendas</option><option value="t1">solo Tienda 1</option><option value="t2">solo Tienda 2</option>
+                        </select>
+                      )}
                       <span className="font-bold">→</span>
                       <input type="number" step={r.tipo === "pct" ? 1 : 1000} value={r.monto} onChange={(e) => setRule(r.id, { monto: +e.target.value })} className={`${inputCls} !w-28`} />
                       <Segmented id={"t" + r.id} value={r.tipo} onChange={(tipo) => setRule(r.id, { tipo })} options={[["fijo", "$"], ["pct", "%"]]} />
@@ -104,15 +112,16 @@ export default function Precios() {
 
         <div>
           <Card title="👀 Vista previa" right={<Pill tone={changed.length ? "blue" : "gray"}>{changed.length} con cambios</Pill>}>
+            {hayT2 && <div className="mb-3"><Segmented id="vt" value={verTienda} onChange={setVerTienda} options={[["", "Las dos"], ["t1", "Tienda 1"], ["t2", "Tienda 2"]]} /></div>}
             <div className="mb-3 grid grid-cols-2 gap-2 text-sm">
               <div className="rounded-xl bg-neutral-50 p-3"><span className="text-xs text-neutral-500">Margen promedio por par (6+ pares)</span><b className="block text-lg text-emerald-600">{money(avgMargin)}</b></div>
-              <div className="rounded-xl bg-neutral-50 p-3"><span className="text-xs text-neutral-500">Productos con aumento</span><b className="block text-lg">{preview.filter((x) => x.delta > 0).length}</b></div>
+              <div className="rounded-xl bg-neutral-50 p-3"><span className="text-xs text-neutral-500">Productos con aumento</span><b className="block text-lg">{vista.filter((x) => x.delta > 0).length}</b></div>
             </div>
             <div className="max-h-[60vh] overflow-auto rounded-xl border border-neutral-100">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-white text-left text-[11px] uppercase tracking-wider text-neutral-500"><tr><th className="p-2">Producto</th><th className="p-2 text-right">Tienda</th><th className="p-2 text-right">Cliente</th><th className="p-2 text-right">Margen</th></tr></thead>
                 <tbody>
-                  {(changed.length ? changed : preview).slice(0, 80).map((x) => (
+                  {(changed.length ? changed : vista).slice(0, 80).map((x) => (
                     <tr key={x.p.id} className="border-t border-neutral-100">
                       <td className="p-2"><div className="max-w-[180px] truncate font-semibold">{x.p.nombre}</div><div className="text-[11px] text-neutral-500">{x.origen}</div></td>
                       <td className="p-2 text-right text-neutral-500">{money(x.p.precio)}{x.p.precioAntes && <s className="block text-[11px]">{money(x.p.precioAntes)}</s>}</td>
@@ -127,7 +136,7 @@ export default function Precios() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-[11.5px] text-neutral-500">Margen = precio cliente − tu costo con −{A.descuentoMayorista}% mayorista. Los cambios se aplican al guardar.</p>
+            <p className="mt-2 text-[11.5px] text-neutral-500">Margen = precio cliente − tu costo con −{A.descuentoMayorista}% mayorista{hayT2 ? ` (Tienda 2: −${A.descuentoMayorista2 || 0}%)` : ""}. Los cambios se aplican al guardar.</p>
           </Card>
         </div>
       </div>

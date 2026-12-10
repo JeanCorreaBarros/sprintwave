@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 
 const MAX = 5;
 /** Foto HD para el zoom (la descarga el escáner como <foto>-z.webp); si no existe, usa la normal */
-export const hd = (src: string) => src.replace(/\.webp$/, "-z.webp");
+export const hd = (src: string) => (src.startsWith("/media/img/") ? src.replace(/\.webp$/, "-z.webp") : src);
 
 /**
  * Visor a pantalla completa con súper zoom: pellizcar o rueda del mouse (hasta 5x),

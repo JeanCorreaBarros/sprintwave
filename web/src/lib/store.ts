@@ -2,7 +2,7 @@ import "server-only";
 import { conCandado, escribirSeguro } from "./archivo";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { Ajustes, AjustesPublicos, Producto, ProductoPrivado } from "./types";
+import type { Ajustes, AjustesPublicos, Fuente, Producto, ProductoPrivado } from "./types";
 import { PORTADA_DEFAULT } from "./portada";
 import { GUIA_TALLA_DEFAULT } from "./guiaTalla";
 import { generoAuto } from "./genero";
@@ -17,9 +17,17 @@ import { uno1Publicos } from "./uno1";
 /** Carpeta de datos: en Docker es /app/data (volumen); en desarrollo, ../data */
 export const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), "..", "data");
 export const IMG_DIR = path.join(DATA_DIR, "img");
+/** fotos de la segunda tienda (cada tienda limpia solo su carpeta) */
+export const IMG_DIR2 = path.join(DATA_DIR, "img2");
+export const imgDir = (f: Fuente) => (f === "t2" ? IMG_DIR2 : IMG_DIR);
 export const AI_DIR = path.join(DATA_DIR, "ai");
 const AJUSTES = path.join(DATA_DIR, "ajustes.json");
 const PRODUCTOS = path.join(DATA_DIR, "productos-privado.json");
+const PRODUCTOS2 = path.join(DATA_DIR, "productos-privado-2.json");
+const archivoFuente = (f: Fuente) => (f === "t2" ? PRODUCTOS2 : PRODUCTOS);
+/** ¿Se muestran en la tienda los productos de esta fuente? */
+// la tienda 2 empieza apagada: primero la revisas (productos y precios) y luego la prendes
+export const fuenteActiva = (a: Pick<Ajustes, "fuente1Activa" | "fuente2Activa">, f: Fuente) => (f === "t2" ? a.fuente2Activa === true : a.fuente1Activa !== false);
 
 export const DEFAULTS: Ajustes = {
   ...PRECIOS_DEFAULT,
@@ -100,25 +108,33 @@ export async function openaiKey() {
 
 const toMedia = (p: string) => (p.startsWith("/media/") ? p : "/media/" + p.replace(/^\/+/, ""));
 
-export async function getProductosPrivados(): Promise<{ actualizado: string | null; tienda: string; productos: ProductoPrivado[] }> {
-  const d = await readJSON<{ actualizado?: string; tienda?: string; productos?: ProductoPrivado[] }>(PRODUCTOS, {});
+async function leerFuente(f: Fuente) {
+  const d = await readJSON<{ actualizado?: string; tienda?: string; productos?: ProductoPrivado[] }>(archivoFuente(f), {});
   return {
     actualizado: d.actualizado || null,
     tienda: d.tienda || "",
-    productos: (d.productos || []).map((p) => ({ ...p, imagenes: (p.imagenes || []).map(toMedia) })),
+    productos: (d.productos || []).map((p) => ({ ...p, imagenes: (p.imagenes || []).map(toMedia), ...(f === "t2" ? { fuente: "t2" as const } : {}) })),
   };
 }
-export async function saveProductosPrivados(data: { actualizado: string; tienda: string; productos: ProductoPrivado[] }) {
+/** Productos de las tiendas proveedoras (privado: trae el link). Sin "fuente", los de las dos tiendas juntos */
+export async function getProductosPrivados(fuente?: Fuente): Promise<{ actualizado: string | null; tienda: string; productos: ProductoPrivado[] }> {
+  if (fuente) return leerFuente(fuente);
+  const [a, b] = await Promise.all([leerFuente("t1"), leerFuente("t2")]);
+  const fechas = [a.actualizado, b.actualizado].filter(Boolean) as string[];
+  return { actualizado: fechas.sort().pop() || null, tienda: a.tienda, productos: [...a.productos, ...b.productos] };
+}
+export async function saveProductosPrivados(data: { actualizado: string; tienda: string; productos: ProductoPrivado[] }, fuente: Fuente = "t1") {
   await fs.mkdir(DATA_DIR, { recursive: true });
-  await escribirSeguro(PRODUCTOS, JSON.stringify(data));
+  await escribirSeguro(archivoFuente(fuente), JSON.stringify(data));
 }
 /** Catálogo público: SIN link del proveedor y sin los productos ocultos */
 export async function getCatalogoPublico(): Promise<{ ajustes: AjustesPublicos; productos: Producto[]; actualizado: string | null }> {
   const [a, d] = await Promise.all([getAjustes(), getProductosPrivados()]);
   const ocultos = new Set(a.ocultos);
-  const productos = d.productos.filter((p) => !ocultos.has(p.id)).map(({ url: _url, ...p }) => {
-    // Tus precios de venta; el desglose (costo de tienda) NO sale al navegador
-    const { desglose: _d, ...conPrecio } = aplicarPrecios(p, a);
+  // solo las tiendas prendidas; ni el link ni la tienda de origen salen al navegador
+  const productos = d.productos.filter((p) => !ocultos.has(p.id) && fuenteActiva(a, p.fuente || "t1")).map((p) => {
+    // Tus precios de venta (las reglas pueden ser por tienda); el desglose, el link y la tienda de origen NO salen al navegador
+    const { desglose: _d, url: _url, fuente: _f, ...conPrecio } = aplicarPrecios(p, a);
     return { ...conPrecio, genero: a.generos?.[p.id] || generoAuto(p) };
   });
   // + los productos 1.1 (si el filtro está prendido); su costo de mayorista no sale de aquí

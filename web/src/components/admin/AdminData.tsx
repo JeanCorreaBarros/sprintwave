@@ -72,6 +72,8 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
 }
 
 /** Costo real de un par: precio de la tienda con o sin descuento mayorista */
-export function costoPar(precioTienda: number, A: Pick<Ajustes, "descuentoMayorista">, mayorista: boolean) {
-  return Math.round(precioTienda * (mayorista ? 1 - (A.descuentoMayorista || 0) / 100 : 1));
+/** Tu costo por par: el precio de la tienda menos tu descuento mayorista con ESA tienda (cada tienda tiene el suyo) */
+export function costoPar(precioTienda: number, A: Pick<Ajustes, "descuentoMayorista" | "descuentoMayorista2">, mayorista: boolean, fuente?: "t1" | "t2") {
+  const pct = fuente === "t2" ? A.descuentoMayorista2 || 0 : A.descuentoMayorista || 0;
+  return Math.round(precioTienda * (mayorista ? 1 - pct / 100 : 1));
 }

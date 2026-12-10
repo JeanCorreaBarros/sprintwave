@@ -15,7 +15,7 @@ import { OPCIONES_AUTO } from "@/lib/autoScan";
 export const dynamic = "force-dynamic";
 
 const EDITABLE: (keyof Ajustes)[] = ["nombre", "eslogan", "heroTitulo", "whatsapp", "whatsappVisible", "instagram", "redes", "logoTam", "politicas", "mostrarStock", "envioGratisDesde",
-  "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "urlTienda", "descuentoMayorista",
+  "colorPrincipal", "colorFondo", "ocultos", "beneficios", "tablaTallas", "urlTienda", "urlTienda2", "fuente1Activa", "fuente2Activa", "descuentoMayorista2", "descuentoMayorista",
   "minimoMayorista", "reglasPrecio", "preciosProducto", "politicaPromo", "redondeo", "costoEnvio", "cobroEnvio", "openaiKey", "openaiModeloImagen", "openaiModeloTexto", "portada", "autoEscaneo", "guiaTalla", "generos", "mascota", "seo", "temporada", "domicilios"];
 
 export async function GET() {
@@ -45,6 +45,9 @@ export async function POST(req: Request) {
   if ("guiaTalla" in patch) patch.guiaTalla = limpiarGuiaTalla(patch.guiaTalla);
   if ("autoEscaneo" in patch) patch.autoEscaneo = OPCIONES_AUTO.includes(Number(patch.autoEscaneo)) ? Number(patch.autoEscaneo) : 6;
   if (body.borrarOpenaiKey) patch.openaiKey = "";
+  for (const k of ["fuente1Activa", "fuente2Activa"] as const) if (k in patch) patch[k] = patch[k] === true;
+  if ("descuentoMayorista2" in patch) patch.descuentoMayorista2 = Math.min(Math.max(Number(patch.descuentoMayorista2) || 0, 0), 90);
+  for (const k of ["urlTienda", "urlTienda2"] as const) if (k in patch) patch[k] = String(patch[k] ?? "").trim().slice(0, 200);
   if (typeof patch.whatsapp === "string") {
     let w = patch.whatsapp.replace(/\D/g, "");
     if (w.length === 10) w = "57" + w;

@@ -64,7 +64,7 @@ export default function Calculadora() {
   const aplicaMayor = mayor === "si" || (mayor === "auto" && pares >= A.minimoMayorista);
   const calc = lineas.map((l) => {
     const venta = Math.round(l.precio * (1 - l.desc / 100));
-    const costo = costoPar(precioTienda(l.id, l.talla), A, aplicaMayor);
+    const costo = costoPar(precioTienda(l.id, l.talla), A, aplicaMayor, l.id.startsWith("t2-") ? "t2" : "t1");
     return { ...l, p: byId[l.id], venta, costo, ganancia: (venta - costo) * l.qty };
   });
   const bruto = calc.reduce((a, l) => a + l.precio * l.qty, 0);

@@ -28,7 +28,10 @@ export type Producto = {
 export type Genero = "mujer" | "hombre" | "unisex";
 
 /** Solo servidor / panel: incluye el link del proveedor */
-export type ProductoPrivado = Producto & { url: string };
+/** De qué tienda proveedora viene: t1 = la primera (Jumpseller), t2 = la segunda */
+export type Fuente = "t1" | "t2";
+export const FUENTES: Fuente[] = ["t1", "t2"];
+export type ProductoPrivado = Producto & { url: string; fuente?: Fuente };
 
 export type Beneficio = { icono: string; titulo: string; texto: string };
 
@@ -78,6 +81,14 @@ export type Ajustes = AjustesPublicos & ConfigPrecios & {
   /** valor del domicilio por zona (privado: solo el panel) */
   domicilios?: import("./domicilios").ConfigDomicilios;
   urlTienda: string;
+  /** segunda tienda proveedora (Shopify o Jumpseller) */
+  urlTienda2?: string;
+  ultimoEscaneo2?: ResumenEscaneo | null;
+  /** false = los productos de esa tienda no se muestran en el catálogo */
+  fuente1Activa?: boolean;
+  fuente2Activa?: boolean;
+  /** % de descuento mayorista que te da la tienda 2 (la 1 usa descuentoMayorista) */
+  descuentoMayorista2?: number;
   descuentoMayorista: number;
   minimoMayorista: number;
   costoEnvio: number;
@@ -97,6 +108,8 @@ export type Ajustes = AjustesPublicos & ConfigPrecios & {
 export type ResumenEscaneo = { total: number; conStock: number; enPromo: number; fotosBorradas: number; fecha: string };
 
 export type EstadoEscaneo = {
+  /** qué tienda se está escaneando */
+  fuente?: Fuente;
   corriendo: boolean;
   log: string[];
   etapa: string;

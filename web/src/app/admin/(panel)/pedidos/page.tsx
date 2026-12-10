@@ -112,7 +112,7 @@ export default function Pedidos() {
       if (i.id in costos11) return s + costos11[i.id] * i.qty;
       const pr = byId.get(i.id);
       const tienda = pr?.tallas.find((t) => t.talla === i.talla)?.precio ?? pr?.precio ?? i.precio;
-      return s + costoPar(tienda, A, may) * i.qty;
+      return s + costoPar(tienda, A, may, i.id.startsWith("t2-") ? "t2" : "t1") * i.qty;
     }, 0);
     return p.total - costo;
   };

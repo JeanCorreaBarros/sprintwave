@@ -16,6 +16,8 @@ export type ReglaPrecio = {
   valor?: number;   // precio exacto o "desde"
   hasta?: number;   // para rango
   marca?: string;
+  /** solo para los productos de esta tienda proveedora (vacío = todas) */
+  fuente?: "t1" | "t2";
   tipo: "fijo" | "pct";
   monto: number;    // +10000 o +10 (%) · puede ser negativo
 };
@@ -44,10 +46,12 @@ export const PRECIOS_DEFAULT: ConfigPrecios = {
 const round = (n: number, r: number) => (r > 0 ? Math.round(n / r) * r : Math.round(n));
 
 /** ¿Qué regla aplica? Se toma la última regla activa que coincida (las de abajo mandan). */
-export function reglaPara(p: Pick<Producto, "precio" | "marca">, reglas: ReglaPrecio[]) {
+export function reglaPara(p: Pick<Producto, "precio" | "marca"> & { id?: string; fuente?: "t1" | "t2" }, reglas: ReglaPrecio[]) {
+  const tienda = p.fuente || (p.id?.startsWith("t2-") ? "t2" : "t1");
   let hit: ReglaPrecio | undefined;
   for (const r of reglas) {
     if (!r.activa) continue;
+    if (r.fuente && tienda !== r.fuente) continue;
     const ok =
       r.criterio === "todos" ||
       (r.criterio === "precio" && p.precio === r.valor) ||
@@ -109,7 +113,7 @@ export function describirRegla(r: ReglaPrecio) {
   const m = (n?: number) => "$" + Math.round(n || 0).toLocaleString("es-CO");
   const que = r.criterio === "todos" ? "Todos" : r.criterio === "precio" ? `Precio ${m(r.valor)}` : r.criterio === "rango" ? `${m(r.valor)} – ${m(r.hasta)}` : `Marca ${r.marca}`;
   const cuanto = r.tipo === "pct" ? `${r.monto > 0 ? "+" : ""}${r.monto}%` : `${r.monto > 0 ? "+" : "−"}${m(Math.abs(r.monto))}`;
-  return `${que} → ${cuanto}`;
+  return `${que}${r.fuente ? ` (Tienda ${r.fuente === "t2" ? 2 : 1})` : ""} → ${cuanto}`;
 }
 
 /** Aplica tus precios a un producto (todas sus tallas) */
